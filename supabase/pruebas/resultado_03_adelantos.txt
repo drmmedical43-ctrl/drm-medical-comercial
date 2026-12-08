@@ -1,0 +1,92 @@
+================ ADELANTO R1 (candado de base; la pantalla es Fase 3) ================
+                                                                  rechazo                                                                   
+--------------------------------------------------------------------------------------------------------------------------------------------
+ PASA   R1a Descuento arriba de lista ($401 vs $400) → rechazado: Precio rechazado: código 620 a $401.00 está arriba de la lista ($400.00).
+
+  folio   | subtotal |  iva   | total  
+----------+----------+--------+--------
+ COT-0001 |   720.00 | 115.20 | 835.20
+
+   folio   | precio_unitario | precio_origen | precio_lista_ref | descuento_heredado_pct | subtotal |  iva   | total  
+-----------+-----------------+---------------+------------------+------------------------+----------+--------+--------
+ FACT-0402 |          360.00 | cotizacion    |           400.00 |                10.0000 |   720.00 | 115.20 | 835.20
+
+                          ok                           
+-------------------------------------------------------
+ PASA   R1b Desde cotización: $720 + $115.20 = $835.20
+
+                             ok                             
+------------------------------------------------------------
+ PASA   R1c Sin cotización: lista $400 → $800 + $128 = $928
+
+                                                                 rechazo                                                                  
+------------------------------------------------------------------------------------------------------------------------------------------
+ PASA   R1d Editar precio de renglón en solicitud → rechazado: Precio congelado: el precio de un renglón de solicitud no se puede editar.
+
+                                                                    rechazo                                                                    
+-----------------------------------------------------------------------------------------------------------------------------------------------
+ PASA   RFC Factura a cliente de contado sin RFC → rechazado: Para factura o financiamiento el cliente necesita RFC válido y dirección fiscal.
+
+                        ok                         
+---------------------------------------------------
+ PASA   RFC Cliente sin RFC sí compra con remisión
+
+================ ADELANTO R4 / R2 (función única nivel_credito) ================
+ financiado |  nivel  | plazo 
+------------+---------+-------
+   10000.00 | contado |      
+   10000.01 | C       |    30
+   25000.00 | C       |    30
+   25000.01 | B       |    60
+   50000.00 | B       |    60
+   50000.50 | A       |    90
+      22000 | C       |    30
+      45000 | B       |    60
+       9000 | contado |      
+
+================ ADELANTO R3 / restructura: gerente_comercial rechazado por la base ================
+ monto_financiado | nivel | plazo_dias | saldo_abierto_al_solicitar | requiere_autorizacion_especial 
+------------------+-------+------------+----------------------------+--------------------------------
+         20880.00 | C     |         30 |                   15000.00 | t
+
+                                                             rechazo                                                             
+---------------------------------------------------------------------------------------------------------------------------------
+ PASA   R3 gerente_comercial da autorización especial → rechazado: Solo Cobranza o Director pueden dar la autorización especial.
+
+                                              rechazo                                               
+----------------------------------------------------------------------------------------------------
+ PASA   R3 gerente_comercial decide crédito → rechazado: Solo Cobranza o Director deciden créditos.
+
+                                                      rechazo                                                      
+-------------------------------------------------------------------------------------------------------------------
+ PASA   RE gerente_comercial restructura plazo → rechazado: Solo Cobranza o Director pueden restructurar un plazo.
+
+                                                                           rechazo                                                                            
+--------------------------------------------------------------------------------------------------------------------------------------------------------------
+ PASA   R3 Cobranza acepta SIN autorización especial → rechazado: Requiere autorización especial (cliente con saldo abierto de $15000.00) antes de aceptarse.
+
+        accion         |   rol    |                    motivo                     |                                     datos                                      
+-----------------------+----------+-----------------------------------------------+--------------------------------------------------------------------------------
+ autorizacion_especial | cobranza | Prueba: cliente con historial de pago puntual | {"solicitud_id": 407, "saldo_abierto": 15000.00, "monto_financiado": 20880.00}
+
+================ ADELANTO Renta: traslape y foto ================
+  folio   | fecha_inicio | fecha_fin  
+----------+--------------+------------
+ REN-0001 | 2026-12-10   | 2026-12-11
+
+                                                                     rechazo                                                                      
+--------------------------------------------------------------------------------------------------------------------------------------------------
+ PASA   RN1 Otra renta de la misma torre el 11 de diciembre → rechazado: conflicting key value violates exclusion constraint "renta_sin_traslape"
+
+                                ok                                 
+-------------------------------------------------------------------
+ PASA   RN1b Renta del 12 de diciembre sí se acepta (sin traslape)
+
+                                                                     rechazo                                                                     
+-------------------------------------------------------------------------------------------------------------------------------------------------
+ PASA   RN2 Regreso sin foto → rechazado: new row for relation "renta_movimientos" violates check constraint "renta_movimientos_foto_path_check"
+
+                                                                    rechazo                                                                     
+------------------------------------------------------------------------------------------------------------------------------------------------
+ PASA   RN2b Regreso sin foto (nulo) → rechazado: null value in column "foto_path" of relation "renta_movimientos" violates not-null constraint
+

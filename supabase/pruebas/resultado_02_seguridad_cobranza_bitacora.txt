@@ -1,0 +1,161 @@
+
+================ SEGURIDAD: producto_costos ================
+                             ok                             
+------------------------------------------------------------
+ PASA   S1 Vendedor lee producto_costos → filas visibles: 0
+
+                                                         rechazo                                                          
+--------------------------------------------------------------------------------------------------------------------------
+ PASA   S1b Vendedor escribe un costo → rechazado: new row violates row-level security policy for table "producto_costos"
+
+                                   case                                   
+--------------------------------------------------------------------------
+ PASA   S1c Vendedor modifica costo → sin acceso (RLS: 0 filas afectadas)
+
+                         ok                         
+----------------------------------------------------
+ PASA   S1d Ninguna otra tabla o vista expone costo
+
+                          ok                           
+-------------------------------------------------------
+ PASA   S1e gerente_comercial sí lee costos → filas: 2
+
+                                           rechazo                                            
+----------------------------------------------------------------------------------------------
+ PASA   S1f Sin sesión (anon) lee catálogo → rechazado: permission denied for table productos
+
+                                             rechazo                                              
+--------------------------------------------------------------------------------------------------
+ PASA   S1g Sin sesión (anon) lee costos → rechazado: permission denied for table producto_costos
+
+
+================ SEGURIDAD: expediente privado ================
+                          ?column?                          
+------------------------------------------------------------
+ PASA   S2 Vendedor sube papelería de su cliente → guardado
+
+                                                   ok                                                    
+---------------------------------------------------------------------------------------------------------
+ PASA   S2b Vendedor abre/descarga fotos del expediente → archivos visibles: 0 (sin URL firmada posible)
+
+                                    ok                                     
+---------------------------------------------------------------------------
+ PASA   S2c Vendedor consulta registros del expediente → filas visibles: 0
+
+                                                          ok                                                           
+-----------------------------------------------------------------------------------------------------------------------
+ PASA   S2d Vendedor sí sabe qué falta (sin ver fotos) → faltan: ine_reverso, constancia_fiscal, comprobante_domicilio
+
+                                                                  rechazo                                                                  
+-------------------------------------------------------------------------------------------------------------------------------------------
+ PASA   S2e Vendedor sube papelería a cliente de otro vendedor → rechazado: new row violates row-level security policy for table "objects"
+
+                                             rechazo                                             
+-------------------------------------------------------------------------------------------------
+ PASA   S2f Vendedor consulta papelería de cliente ajeno → rechazado: Sin acceso a este cliente.
+
+                                    ok                                    
+--------------------------------------------------------------------------
+ PASA   S2g Cobranza sí ve la foto del expediente (URL firmada permitida)
+
+                   ok                   
+----------------------------------------
+ PASA   S2h Almacén no ve el expediente
+
+
+================ COBRANZA: saldo derivado y EXTREMA ================
+ id |  total   |  saldo   | estado  | vencida | extrema | dias_vencida 
+----+----------+----------+---------+---------+---------+--------------
+  1 | 20000.00 | 20000.00 | vencida | t       | t       |            5
+
+                          ok                           
+-------------------------------------------------------
+ PASA   C0 Antes del abono: $20,000, vencida y EXTREMA
+
+ abono_registrado 
+------------------
+          5000.00
+
+ id |  total   | pagado  |  saldo   | estado  | vencida | extrema 
+----+----------+---------+----------+---------+---------+---------
+  1 | 20000.00 | 5000.00 | 15000.00 | vencida | t       | f
+
+                           ok                           
+--------------------------------------------------------
+ PASA   C1 Saldo tras abono de $5,000 → saldo $15000.00
+
+                     ok                      
+---------------------------------------------
+ PASA   C2 EXTREMA cerrada (ya no se deriva)
+
+                ok                 
+-----------------------------------
+ PASA   C3 Alerta de vencida sigue
+
+                                                         rechazo                                                         
+-------------------------------------------------------------------------------------------------------------------------
+ PASA   C4 Liquidación por monto distinto al saldo → rechazado: La liquidación debe ser por el saldo exacto ($15000.00).
+
+                                            rechazo                                            
+-----------------------------------------------------------------------------------------------
+ PASA   C5 Pago mayor al saldo → rechazado: El pago ($15000.01) es mayor al saldo ($15000.00).
+
+                                           rechazo                                           
+---------------------------------------------------------------------------------------------
+ PASA   C6 Editar un pago registrado → rechazado: permission denied for table cobranza_pagos
+
+                                                                               rechazo                                                                               
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ PASA   C7 Editar el total/saldo de la cuenta (aun como administrador) → rechazado: El total y el anticipo de una cuenta no se modifican (el saldo se calcula solo).
+
+                          ok                          
+------------------------------------------------------
+ PASA   C8 Ninguna tabla guarda saldo (solo la vista)
+
+                                           rechazo                                           
+---------------------------------------------------------------------------------------------
+ PASA   C9 Vendedor registra un pago → rechazado: Solo Cobranza o Dirección registran pagos.
+
+                 ok                 
+------------------------------------
+ PASA   C10 Vendedor no ve Cobranza
+
+
+================ BITÁCORA de solo inserción ================
+    accion     | entidad_id |          motivo           |                        datos                        
+---------------+------------+---------------------------+-----------------------------------------------------
+ cambio_precio | 102        | Prueba de bitácora        | {"precio_nuevo": 951.00, "precio_anterior": 950.00}
+ cambio_precio | 102        | Regreso a lista del Excel | {"precio_nuevo": 950.00, "precio_anterior": 951.00}
+
+                                                              rechazo                                                              
+-----------------------------------------------------------------------------------------------------------------------------------
+ PASA   B1 Modificar bitácora (como administrador) → rechazado: La bitácora es de solo inserción: no se puede modificar ni borrar.
+
+                                                            rechazo                                                             
+--------------------------------------------------------------------------------------------------------------------------------
+ PASA   B2 Borrar bitácora (como administrador) → rechazado: La bitácora es de solo inserción: no se puede modificar ni borrar.
+
+                                                            rechazo                                                             
+--------------------------------------------------------------------------------------------------------------------------------
+ PASA   B3 Vaciar bitácora (como administrador) → rechazado: La bitácora es de solo inserción: no se puede modificar ni borrar.
+
+                                         rechazo                                          
+------------------------------------------------------------------------------------------
+ PASA   B4 Vendedor escribe en bitácora → rechazado: permission denied for table bitacora
+
+                 ok                 
+------------------------------------
+ PASA   B5 Vendedor no lee bitácora
+
+                                 ok                                 
+--------------------------------------------------------------------
+ PASA   B6 Vendedor cambia precio de lista → sin efecto, sigue $950
+
+                                                rechazo                                                
+-------------------------------------------------------------------------------------------------------
+ PASA   B7 Vendedor consume un folio a mano → rechazado: permission denied for sequence folio_fact_seq
+
+                                                                   rechazo                                                                   
+---------------------------------------------------------------------------------------------------------------------------------------------
+ PASA   B8 Cambio de precio sin motivo (administrador) → rechazado: Cambio de precio sin motivo: usa cambiar_precio(codigo, precio, motivo).
+

@@ -1,7 +1,7 @@
 -- =====================================================================
 -- DRM Medical v12 · Script 11 · Fase 3: solicitudes (R1, anticipo R2), facturas y remisiones,
 -- Procedimientos (cirugía programada, A8), almacén (surtido y stock), envíos con foto, CONTPAQi.
--- Correr después de los scripts 01–10.
+-- Correr después de los scripts 01–10. Se puede volver a correr completo sin error.
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -83,14 +83,15 @@ end $$;
 -- 1) Ajustes de tablas
 -- ---------------------------------------------------------------------
 -- Una cotización genera como máximo una solicitud vigente
-create unique index solicitudes_una_por_cotizacion on public.solicitudes (cotizacion_id)
+create unique index if not exists solicitudes_una_por_cotizacion on public.solicitudes (cotizacion_id)
   where cotizacion_id is not null and estado <> 'cancelada';
 
 alter table public.solicitudes
-  add column autorizada_por uuid references public.perfiles(id),
-  add column autorizada_en  timestamptz,
-  add column cancelada_motivo text;
+  add column if not exists autorizada_por uuid references public.perfiles(id),
+  add column if not exists autorizada_en  timestamptz,
+  add column if not exists cancelada_motivo text;
 
+alter table public.envios drop constraint if exists envio_foto_en_su_carpeta;
 alter table public.envios
   add constraint envio_foto_en_su_carpeta check (foto_path is null or foto_path like 'envios/' || id || '/%');
 
@@ -420,6 +421,7 @@ end $$;
 -- ---------------------------------------------------------------------
 -- 10) Vista de productos enviados (solo entregados)
 -- ---------------------------------------------------------------------
+drop view if exists public.v_productos_enviados;
 create view public.v_productos_enviados with (security_invoker = true) as
 select e.id as envio_id, e.entregado_en, s.folio, s.tipo, s.flujo, c.nombre as cliente, s.vendedor_id,
        i.producto_codigo, i.descripcion, i.cantidad, i.importe, p.nombre as entregado_por, e.foto_path

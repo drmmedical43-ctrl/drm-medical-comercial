@@ -4,9 +4,9 @@
 ------------------------------------------------------------
  PASA   S1 Vendedor lee producto_costos → filas visibles: 0
 
-                                                         rechazo                                                          
---------------------------------------------------------------------------------------------------------------------------
- PASA   S1b Vendedor escribe un costo → rechazado: new row violates row-level security policy for table "producto_costos"
+                                            rechazo                                            
+-----------------------------------------------------------------------------------------------
+ PASA   S1b Vendedor escribe un costo → rechazado: permission denied for table producto_costos
 
                                    case                                   
 --------------------------------------------------------------------------

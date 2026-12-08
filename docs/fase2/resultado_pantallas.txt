@@ -1,0 +1,21 @@
+PASA   Vendedor abre en Rendimiento (su pantalla de trabajo)
+PASA   Vendedor: la app ni siquiera pide producto_costos
+PASA   Vendedor: catálogo sin columnas de costo/utilidad
+PASA   Vendedor: sin botón de importar
+PASA   Selector fijo: al elegir, el insumo baja a la lista y el buscador queda limpio
+PASA   Descuento 620 a $360: total con IVA Total $835.20
+PASA   Se muestra el descuento 10.00 % contra lista $400
+PASA   Precio $401 arriba de lista: marcado en rojo
+PASA   Precio arriba de lista: no se guarda
+PASA   Selector fijo sigue visible arriba tras desplazarse (y=50)
+PASA   Guarda con guardar_cotizacion: 620 a $360, estado confirmada
+PASA   Cliente sin RFC marcado como solo remisión de contado
+PASA   Expediente: el vendedor puede subir pero no tiene «Ver»
+PASA   Expediente: muestra los 2 documentos que faltan para subir
+PASA   gerente_comercial abre en Rendimiento general
+PASA   gerente_comercial ve costo y utilidad
+PASA   Alerta de stock visible (102: 3 de mínimo 5)
+PASA   Vista previa contra catálogo actual: 0 nuevos · 0 se actualizan · 177 sin cambio
+PASA   Vista previa avisa 621 y 1000 con precio $0 (entran inactivos)
+
+PASA: 19  FALLA: 0

@@ -38,7 +38,7 @@ reset role;
 set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000b1',false) \g /dev/null
 -- vendedor1 sube INE de su cliente (id 1): permitido
 insert into storage.objects (bucket_id, name) values ('expediente','1/ine_frente-20261208.jpg');
-insert into public.cliente_documentos (cliente_id, tipo, storage_path) values (1,'ine_frente','1/ine_frente-20261208.jpg');
+select public.registrar_documento(1,'ine_frente','1/ine_frente-20261208.jpg') \g /dev/null
 select 'PASA   S2 Vendedor sube papelería de su cliente → guardado';
 select pruebas.ok((select count(*) from storage.objects where bucket_id='expediente') = 0, 'S2b Vendedor abre/descarga fotos del expediente', 'archivos visibles: ' || (select count(*) from storage.objects where bucket_id='expediente') || ' (sin URL firmada posible)');
 select pruebas.ok((select count(*) from public.cliente_documentos) = 0, 'S2c Vendedor consulta registros del expediente', 'filas visibles: ' || (select count(*) from public.cliente_documentos));

@@ -1,0 +1,158 @@
+import { useState } from 'react';
+import { supabase, mensajeError } from '../lib/supabase';
+import { useAuth } from '../lib/auth';
+import { cargarClientes, cargarPerfiles, cargarProductos, q, useCarga } from '../lib/datos';
+import { ESTADO_COT, fecha, pesos } from '../lib/format';
+import { totales } from '../lib/calculos';
+import type { Cliente, Cotizacion, CotizacionItem, EstadoCot, Producto, Renglon } from '../lib/types';
+import SelectorProductos from '../components/SelectorProductos';
+import Renglones from '../components/Renglones';
+import ClientePicker from '../components/ClientePicker';
+
+export default function Cotizaciones() {
+  const { perfil } = useAuth();
+  const [abierta, setAbierta] = useState<number | 'nueva' | null>(null);
+  const base = useCarga(async () => {
+    const [cots, clientes, perfiles] = await Promise.all([
+      q<Cotizacion[]>(supabase.from('cotizaciones').select('*').order('id', { ascending: false }).limit(500)),
+      cargarClientes(), cargarPerfiles(),
+    ]);
+    return { cots, clientes, perfiles };
+  });
+  const [filtro, setFiltro] = useState('');
+  const [busca, setBusca] = useState('');
+
+  if (abierta !== null) return <EditorCotizacion id={abierta === 'nueva' ? null : abierta} onSalir={() => { setAbierta(null); base.recargar(); }} />;
+  if (base.cargando || !base.datos) return <div className="cargando">Cargando cotizaciones…</div>;
+  const { cots, clientes, perfiles } = base.datos;
+  const nombre = (id: number) => clientes.find((x) => x.id === id)?.nombre ?? '—';
+  const filas = cots.filter((c) => (!filtro || c.estado === filtro) &&
+    (!busca || c.folio.toLowerCase().includes(busca.toLowerCase()) || nombre(c.cliente_id).toLowerCase().includes(busca.toLowerCase())));
+
+  return (
+    <div>
+      <div className="fila entre"><h1>Cotizaciones</h1>{perfil?.rol && ['vendedor', 'director', 'gerente_comercial'].includes(perfil.rol) && <button className="btn" onClick={() => setAbierta('nueva')}>+ Nueva cotización</button>}</div>
+      <div className="tarjeta fila">
+        <input className="caja" style={{ flex: 2, minWidth: 200 }} placeholder="Buscar folio o cliente…" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <select className="caja" style={{ flex: 1, minWidth: 150 }} value={filtro} onChange={(e) => setFiltro(e.target.value)}>
+          <option value="">Todos los estados</option>{Object.entries(ESTADO_COT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </div>
+      <div className="tarjeta tabla-caja">
+        <table className="tabla">
+          <thead><tr><th>Folio</th><th>Fecha</th><th>Cliente</th><th className="solo-escritorio">Vendedor</th><th>Estado</th><th className="num">Total</th></tr></thead>
+          <tbody>
+            {filas.length === 0 && <tr><td colSpan={6} className="muted">Sin cotizaciones.</td></tr>}
+            {filas.map((c) => (
+              <tr key={c.id} className="clic" onClick={() => setAbierta(c.id)}>
+                <td><b>{c.folio}</b></td><td>{fecha(c.fecha)}</td><td>{nombre(c.cliente_id)}</td>
+                <td className="solo-escritorio">{perfiles.find((p) => p.id === c.vendedor_id)?.nombre ?? '—'}</td>
+                <td><span className={`etiqueta ${c.estado}`}>{ESTADO_COT[c.estado]}</span></td><td className="num">{pesos(c.total)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function EditorCotizacion({ id, onSalir }: { id: number | null; onSalir: () => void }) {
+  const { perfil } = useAuth();
+  const [clienteId, setClienteId] = useState<number | null>(null);
+  const [conIva, setConIva] = useState(true);
+  const [estado, setEstado] = useState<EstadoCot | ''>('');
+  const [renglones, setRenglones] = useState<Renglon[]>([]);
+  const [guardada, setGuardada] = useState<Cotizacion | null>(null);
+  const [error, setError] = useState('');
+  const [msg, setMsg] = useState('');
+  const [guardando, setGuardando] = useState(false);
+
+  async function cargarDe(cotId: number) {
+    const cot = await q<Cotizacion>(supabase.from('cotizaciones').select('*').eq('id', cotId).single());
+    const items = await q<CotizacionItem[]>(supabase.from('cotizacion_items').select('*').eq('cotizacion_id', cotId).order('id'));
+    setClienteId(cot.cliente_id); setConIva(cot.con_iva); setEstado(cot.estado); setGuardada(cot);
+    setRenglones(items.map((i) => ({ codigo: i.producto_codigo, descripcion: i.descripcion, cantidad: i.cantidad, precio_lista: Number(i.precio_lista), precio_aplicado: Number(i.precio_aplicado) })));
+  }
+
+  const { datos, cargando, setDatos } = useCarga(async () => {
+    const [productos, clientes] = await Promise.all([cargarProductos(), cargarClientes()]);
+    if (id) await cargarDe(id);
+    return { productos, clientes };
+  }, [id]);
+
+  const editable = (!guardada || (guardada.vendedor_id === perfil?.id && guardada.estado === 'en_espera'));
+  const t = totales(renglones, conIva);
+
+  if (cargando || !datos) return <div className="cargando">Cargando…</div>;
+
+  async function guardar() {
+    setError(''); setMsg('');
+    if (!clienteId) return setError('Selecciona o registra el cliente.');
+    if (renglones.length === 0) return setError('Agrega al menos un insumo.');
+    if (!estado) return setError('Elige el estado de la cotización: en espera, confirmada o cancelada.');
+    const arriba = renglones.find((r) => r.precio_aplicado > r.precio_lista);
+    if (arriba) return setError(`El precio del código ${arriba.codigo} está arriba de la lista. Solo se permite descuento.`);
+    setGuardando(true);
+    const { data, error: e } = await supabase.rpc('guardar_cotizacion', {
+      p_id: guardada?.id ?? null, p_cliente_id: clienteId, p_con_iva: conIva, p_estado: estado,
+      p_items: renglones.map((r) => ({ codigo: r.codigo, cantidad: r.cantidad, precio_aplicado: r.precio_aplicado })),
+    });
+    setGuardando(false);
+    if (e) return setError(mensajeError(e));
+    await cargarDe((data as Cotizacion).id);
+    setMsg(`Cotización ${(data as Cotizacion).folio} guardada: ${pesos((data as Cotizacion).total)}.`);
+  }
+
+  const agregar = (p: Producto, cantidad: number) => {
+    const ya = renglones.find((r) => r.codigo === p.codigo);
+    if (ya) setRenglones(renglones.map((r) => (r.codigo === p.codigo ? { ...r, cantidad: r.cantidad + cantidad } : r)));
+    else setRenglones([...renglones, { codigo: p.codigo, descripcion: p.nombre, cantidad, precio_lista: Number(p.precio_lista), precio_aplicado: Number(p.precio_lista) }]);
+  };
+
+  return (
+    <div>
+      <div className="fila entre">
+        <h1>{guardada ? `Cotización ${guardada.folio}` : 'Nueva cotización'} {guardada && <span className={`etiqueta ${guardada.estado}`}>{ESTADO_COT[guardada.estado]}</span>}</h1>
+        <button className="btn sec" onClick={onSalir}>← Volver</button>
+      </div>
+      {!editable && <div className="aviso">{guardada?.estado !== 'en_espera' ? `Esta cotización está ${ESTADO_COT[guardada!.estado].toLowerCase()}: ya no se modifica.` : 'Solo quien hizo la cotización puede modificarla.'}</div>}
+      {msg && <div className="exito">{msg}</div>}
+
+      {/* Selector FIJO (sticky): se queda arriba mientras bajas por la lista */}
+      {editable && <SelectorProductos productos={datos.productos} onAgregar={agregar} />}
+
+      <ClientePicker clientes={datos.clientes} valor={clienteId} bloqueado={!editable || !!guardada}
+        onCambio={(i) => setClienteId(i || null)} onNuevo={(c: Cliente) => { setDatos({ ...datos, clientes: [...datos.clientes.filter((x) => x.id !== c.id), c] }); setClienteId(c.id); }} />
+
+      <div className="tarjeta">
+        <div className="fila entre" style={{ marginBottom: 8 }}>
+          <h3 style={{ margin: 0 }}>Insumos</h3>
+          <label className="fila" style={{ gap: 6 }}><input type="checkbox" checked={conIva} disabled={!editable} onChange={(e) => setConIva(e.target.checked)} /> Con IVA 16 % (factura)</label>
+        </div>
+        <Renglones renglones={renglones} onCambio={setRenglones} conIva={conIva} permitirDescuento={editable} soloLectura={!editable} />
+        {editable && <p className="muted" style={{ marginBottom: 0 }}>El descuento solo existe en la cotización: baja el precio del renglón, nunca arriba de la lista. Al confirmarla, la solicitud heredará estos precios congelados.</p>}
+      </div>
+
+      {editable && (
+        <div className="tarjeta">
+          <h3>Estado de la cotización *</h3>
+          <div className="segmentos">
+            {(['en_espera', 'confirmada', 'cancelada'] as EstadoCot[]).map((e) => (
+              <button key={e} className={estado === e ? 'activo' : ''} onClick={() => setEstado(e)}>{ESTADO_COT[e]}</button>
+            ))}
+          </div>
+          {estado === 'confirmada' && <p className="muted">Confirmada ya no se edita y queda lista para generar la solicitud (Fase 3).</p>}
+          {error && <div className="errores">{error}</div>}
+          <div className="fila" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
+            <span className="muted">Total: <b>{pesos(t.total)}</b></span>
+            <button className="btn" onClick={guardar} disabled={guardando}>{guardando ? 'Guardando…' : guardada ? 'Guardar cambios' : 'Guardar cotización'}</button>
+          </div>
+        </div>
+      )}
+      {guardada?.estado === 'confirmada' && (
+        <div className="tarjeta"><p className="muted" style={{ margin: 0 }}>«Generar solicitud» (con precio heredado y congelado) llega en la Fase 3. El documento formal y compartir en PNG, WhatsApp y correo llegan en la Fase 7.</p></div>
+      )}
+    </div>
+  );
+}

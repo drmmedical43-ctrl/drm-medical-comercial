@@ -9,7 +9,7 @@
 
    folio   | precio_unitario | precio_origen | precio_lista_ref | descuento_heredado_pct | subtotal |  iva   | total  
 -----------+-----------------+---------------+------------------+------------------------+----------+--------+--------
- FACT-0402 |          360.00 | cotizacion    |           400.00 |                10.0000 |   720.00 | 115.20 | 835.20
+ FACT-0002 |          360.00 | cotizacion    |           400.00 |                10.0000 |   720.00 | 115.20 | 835.20
 
                           ok                           
 -------------------------------------------------------
@@ -65,9 +65,9 @@
 --------------------------------------------------------------------------------------------------------------------------------------------------------------
  PASA   R3 Cobranza acepta SIN autorización especial → rechazado: Requiere autorización especial (cliente con saldo abierto de $15000.00) antes de aceptarse.
 
-        accion         |   rol    |                    motivo                     |                                     datos                                      
------------------------+----------+-----------------------------------------------+--------------------------------------------------------------------------------
- autorizacion_especial | cobranza | Prueba: cliente con historial de pago puntual | {"solicitud_id": 407, "saldo_abierto": 15000.00, "monto_financiado": 20880.00}
+        accion         |   rol    |                    motivo                     |                                    datos                                     
+-----------------------+----------+-----------------------------------------------+------------------------------------------------------------------------------
+ autorizacion_especial | cobranza | Prueba: cliente con historial de pago puntual | {"solicitud_id": 6, "saldo_abierto": 15000.00, "monto_financiado": 20880.00}
 
 ================ ADELANTO Renta: traslape y foto ================
   folio   | fecha_inicio | fecha_fin  

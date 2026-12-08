@@ -1,0 +1,83 @@
+import { useState } from 'react';
+import { supabase, mensajeError } from '../lib/supabase';
+import { validaCliente, validaRFC } from '../lib/rfc';
+import type { Cliente, TipoPersona } from '../lib/types';
+
+/**
+ * Alta / edición de cliente. Regla RFC 2026-12-08: RFC y dirección fiscal solo son
+ * obligatorios para factura o financiamiento; un cliente de contado se registra sin ellos.
+ */
+export default function ClienteForm({ inicial, onGuardado, onCancelar }: { inicial?: Cliente; onGuardado: (c: Cliente) => void; onCancelar: () => void }) {
+  const [f, setF] = useState({
+    nombre: inicial?.nombre ?? '', tipo_persona: (inicial?.tipo_persona ?? '') as TipoPersona | '', telefono: inicial?.telefono ?? '',
+    correo: inicial?.correo ?? '', direccion: inicial?.direccion ?? '', rfc: inicial?.rfc ?? '', direccion_fiscal: inicial?.direccion_fiscal ?? '',
+  });
+  const [errores, setErrores] = useState<string[]>([]);
+  const [guardando, setGuardando] = useState(false);
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
+
+  async function guardar(e: React.FormEvent) {
+    e.preventDefault();
+    const errs = validaCliente(f);
+    setErrores(errs);
+    if (errs.length) return;
+    setGuardando(true);
+    const rfc = f.rfc.trim().toUpperCase() || null;
+    if (rfc && rfc !== inicial?.rfc) {
+      const { data: ya } = await supabase.rpc('buscar_cliente_rfc', { p_rfc: rfc });
+      const c = (ya as { id: number; nombre: string; es_mio: boolean; vendedor: string | null }[] | null)?.[0];
+      if (c) {
+        setGuardando(false);
+        if (c.es_mio && !inicial) {
+          const { data } = await supabase.from('clientes').select('*').eq('id', c.id).single();
+          setErrores([`Ya existe «${c.nombre}» con ese RFC. Se seleccionó.`]);
+          if (data) onGuardado(data as Cliente);
+        } else {
+          setErrores([`Ese RFC ya está registrado como «${c.nombre}»${c.vendedor ? ` (cliente de ${c.vendedor})` : ''}. Pide a dirección que te lo asigne en lugar de darlo de alta otra vez.`]);
+        }
+        return;
+      }
+    }
+    const fila = {
+      nombre: f.nombre.trim(), tipo_persona: f.tipo_persona || null, telefono: f.telefono.trim(), correo: f.correo.trim() || null,
+      direccion: f.direccion.trim(), rfc, direccion_fiscal: f.direccion_fiscal.trim() || null,
+    };
+    const r = inicial
+      ? await supabase.from('clientes').update(fila).eq('id', inicial.id).select().single()
+      : await supabase.from('clientes').insert(fila).select().single();
+    setGuardando(false);
+    if (r.error) { setErrores([mensajeError(r.error)]); return; }
+    onGuardado(r.data as Cliente);
+  }
+
+  const rfcMal = f.rfc.length >= 12 && !validaRFC(f.rfc);
+  return (
+    <form onSubmit={guardar}>
+      <div className="rejilla-2">
+        <div className="campo"><label>Nombre o razón social *</label><input value={f.nombre} onChange={set('nombre')} required /></div>
+        <div className="campo"><label>Teléfono / WhatsApp *</label><input value={f.telefono} onChange={set('telefono')} inputMode="tel" placeholder="10 dígitos" required /></div>
+        <div className="campo" style={{ gridColumn: '1 / -1' }}><label>Dirección de entrega *</label><input value={f.direccion} onChange={set('direccion')} required /></div>
+        <div className="campo"><label>Correo</label><input type="email" value={f.correo} onChange={set('correo')} /></div>
+        <div className="campo"><label>Tipo de persona</label>
+          <select value={f.tipo_persona} onChange={set('tipo_persona')}>
+            <option value="">Sin definir (contado)</option><option value="PF">Persona física (PF)</option><option value="PM">Persona moral (PM)</option>
+          </select>
+          <span className="ayuda">Necesario para crédito (define la papelería).</span>
+        </div>
+      </div>
+      <div className="tarjeta celeste" style={{ marginTop: 12, marginBottom: 0 }}>
+        <div className="muted" style={{ marginBottom: 8 }}>Datos fiscales: <b>solo obligatorios para factura o financiamiento</b>. Un cliente de contado se vende con remisión sin RFC.</div>
+        <div className="rejilla-2">
+          <div className={`campo ${rfcMal ? 'invalido' : ''}`}><label>RFC</label><input value={f.rfc} onChange={(e) => setF({ ...f, rfc: e.target.value.toUpperCase() })} maxLength={13} />
+            <span className="ayuda">{rfcMal ? 'Formato o fecha inválidos' : '12 (moral) o 13 (física) caracteres'}</span></div>
+          <div className="campo"><label>Dirección fiscal</label><input value={f.direccion_fiscal} onChange={set('direccion_fiscal')} /></div>
+        </div>
+      </div>
+      {errores.length > 0 && <div className="errores"><ul>{errores.map((x) => <li key={x}>{x}</li>)}</ul></div>}
+      <div className="fila" style={{ marginTop: 12, justifyContent: 'flex-end' }}>
+        <button type="button" className="btn sec" onClick={onCancelar}>Cancelar</button>
+        <button className="btn" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar cliente'}</button>
+      </div>
+    </form>
+  );
+}

@@ -2,11 +2,8 @@
 \pset footer off
 \echo '================ ADELANTO R1 (candado de base; la pantalla es Fase 3) ================'
 set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000b1',false) \g /dev/null
-insert into public.cotizaciones (cliente_id) values (1);
-insert into public.cotizacion_items (cotizacion_id, producto_codigo, cantidad, precio_aplicado)
-  select max(id), 620, 2, 360 from public.cotizaciones;
-select pruebas.rechazo($$insert into public.cotizacion_items (cotizacion_id, producto_codigo, cantidad, precio_aplicado) select max(id), 620, 1, 401 from public.cotizaciones$$, 'R1a Descuento arriba de lista ($401 vs $400)');
-update public.cotizaciones set estado = 'confirmada' where id = (select max(id) from public.cotizaciones);
+select public.guardar_cotizacion(null, 1, true, '[{"codigo":620,"cantidad":2,"precio_aplicado":360}]', 'confirmada') \g /dev/null
+select pruebas.rechazo($$select public.guardar_cotizacion(null, 1, true, '[{"codigo":620,"cantidad":1,"precio_aplicado":401}]', 'en_espera')$$, 'R1a Descuento arriba de lista ($401 vs $400)');
 select folio, subtotal, iva, total from public.cotizaciones order by id desc limit 1;
 -- Solicitud DESDE la cotización: la app manda precio 999 a propósito; la base lo ignora y hereda $360
 insert into public.solicitudes (tipo, cliente_id, cotizacion_id) select 'factura', 1, max(id) from public.cotizaciones;
@@ -20,6 +17,7 @@ insert into public.solicitud_items (solicitud_id, producto_codigo, cantidad) sel
 select pruebas.ok((select total = 928 and subtotal = 800 from public.solicitudes where id = (select max(id) from public.solicitudes)), 'R1c Sin cotización: lista $400 → $800 + $128 = $928');
 select pruebas.rechazo($$update public.solicitud_items set precio_unitario = 300 where id = (select max(id) from public.solicitud_items)$$, 'R1d Editar precio de renglón en solicitud');
 select pruebas.rechazo($$insert into public.solicitudes (tipo, cliente_id) values ('factura', 3)$$, 'RFC Factura a cliente de contado sin RFC');
+insert into public.solicitudes (tipo, cliente_id) values ('remision', 3);
 select pruebas.ok((select count(*) from public.solicitudes where cliente_id = 3 and tipo = 'remision') > 0, 'RFC Cliente sin RFC sí compra con remisión');
 reset role;
 

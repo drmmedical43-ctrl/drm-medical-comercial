@@ -1,0 +1,16 @@
+ ✓ src/lib/importarCatalogo.test.ts > Importación del Excel real de DRM > lee las hojas Datos y ARTICULOS sin errores: 177 artículos
+ ✓ src/lib/importarCatalogo.test.ts > Importación del Excel real de DRM > código 102 = $950 (nunca $1,300 del ejemplo)
+ ✓ src/lib/importarCatalogo.test.ts > Importación del Excel real de DRM > código 2 = $1,500 (nunca $4,200 del ejemplo)
+ ✓ src/lib/importarCatalogo.test.ts > Importación del Excel real de DRM > código 176 = $59.28 y código 620 = $400
+ ✓ src/lib/importarCatalogo.test.ts > Importación del Excel real de DRM > avisa los artículos con precio $0 (621 y 1000)
+ ✓ src/lib/importarCatalogo.test.ts > Importación del Excel real de DRM > la vista previa marca nuevos / cambios contra el catálogo actual
+ ✓ src/lib/importarCatalogo.test.ts > Lectura del catálogo (reglas) > ignora las hojas de ejemplo (SOL. FACTURA con $1,300)
+ ✓ src/lib/importarCatalogo.test.ts > Lectura del catálogo (reglas) > bloquea si el precio no coincide entre Datos y ARTICULOS
+ ✓ src/lib/importarCatalogo.test.ts > Lectura del catálogo (reglas) > exige ambas hojas
+ ✓ src/lib/importarCatalogo.test.ts > Cálculos de cotización (iguales a la base) > código 176: $59.28 + IVA $9.48 = $68.76
+ ✓ src/lib/importarCatalogo.test.ts > Cálculos de cotización (iguales a la base) > 3 × 620 ($400) + 2 × 210 ($1,500) = $4,200 sin IVA
+ ✓ src/lib/importarCatalogo.test.ts > Cálculos de cotización (iguales a la base) > 2 × 620 a $360: $720 + $115.20 = $835.20; descuento 10 %
+ ✓ src/lib/importarCatalogo.test.ts > Cliente y RFC (regla 2026-12-08) > cliente de contado sin RFC ni dirección fiscal es válido
+ ✓ src/lib/importarCatalogo.test.ts > Cliente y RFC (regla 2026-12-08) > si captura RFC, debe ser válido
+ ✓ src/lib/importarCatalogo.test.ts > Cliente y RFC (regla 2026-12-08) > RFC válido de PF
+      Tests  15 passed (15)

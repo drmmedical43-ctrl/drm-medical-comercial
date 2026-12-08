@@ -1,0 +1,187 @@
+================ CATÁLOGO: importación del Excel (hojas Datos y ARTICULOS) ================
+                                                   rechazo                                                   
+-------------------------------------------------------------------------------------------------------------
+ PASA   I1 Vendedor importa el catálogo → rechazado: Solo director o gerente_comercial importan el catálogo.
+
+                               rechazo                                
+----------------------------------------------------------------------
+ PASA   I2 Importar sin motivo → rechazado: El motivo es obligatorio.
+
+                                                                                                               resultado                                                                                                                
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ {"nuevos": 177, "sin_cambio": 0, "actualizados": 0, "sin_precio_inactivos": [{"codigo": 621, "nombre": "PAQUETE (Grapadora Lineal + 3 Cartuchos Azules + Blake 19 fr)"}, {"codigo": 1000, "nombre": "Cateter Multiproposito 8.5 fr"}]}
+
+                                   ok                                   
+------------------------------------------------------------------------
+ PASA   I3 Se importan los 177 artículos → 177 en catálogo, 175 activos
+
+                     ok                      
+---------------------------------------------
+ PASA   I4 Código 102 lista $950 (no $1,300)
+
+                     ok                      
+---------------------------------------------
+ PASA   I5 Código 2 lista $1,500 (no $4,200)
+
+                               ok                               
+----------------------------------------------------------------
+ PASA   I6 Artículos con precio $0 (621, 1000) entran inactivos
+
+                                 ok                                  
+---------------------------------------------------------------------
+ PASA   I7 Reimportar el mismo Excel no cambia nada (177 sin cambio)
+
+                                                alertas_stock                                                 
+--------------------------------------------------------------------------------------------------------------
+ [{"stock": 3, "codigo": 102, "nombre": "Grapeo tristapler tipo Endo Gia de 60mm Morado", "stock_minimo": 5}]
+
+                                     ok                                     
+----------------------------------------------------------------------------
+ PASA   I8 La importación regresa las alertas de stock (102: 3 de mínimo 5)
+
+                                      ok                                       
+-------------------------------------------------------------------------------
+ PASA   I9 Tras importar, el vendedor sigue sin ver costos → filas visibles: 0
+
+                                                     rechazo                                                      
+------------------------------------------------------------------------------------------------------------------
+ PASA   I10 Vendedor cambia el precio de lista → rechazado: Solo director o gerente_comercial editan el catálogo.
+
+                                              rechazo                                              
+---------------------------------------------------------------------------------------------------
+ PASA   I11 Vendedor ajusta existencias → rechazado: Solo almacén o dirección ajustan existencias.
+
+                  ok                   
+---------------------------------------
+ PASA   I12 Director ve los 177 costos
+
+================ CLIENTES (regla RFC 2026-12-08) ================
+                                  ok                                   
+-----------------------------------------------------------------------
+ PASA   CL1 Cliente de contado sin RFC ni dirección fiscal: registrado
+
+                                                                 rechazo                                                                 
+-----------------------------------------------------------------------------------------------------------------------------------------
+ PASA   CL2 RFC capturado con fecha inválida → rechazado: new row for relation "clientes" violates check constraint "clientes_rfc_check"
+
+                                                             rechazo                                                             
+---------------------------------------------------------------------------------------------------------------------------------
+ PASA   CL3 Otro vendedor registra el mismo RFC → rechazado: duplicate key value violates unique constraint "clientes_rfc_unico"
+
+                                                ok                                                
+--------------------------------------------------------------------------------------------------
+ PASA   CL4 La app avisa que ya existe (de otro vendedor) → Dr. Persona Física · de otro vendedor
+
+                           ok                           
+--------------------------------------------------------
+ PASA   CL5 El vendedor 2 no ve clientes del vendedor 1
+
+================ EXPEDIENTE: papelería PF / PM y reutilización ================
+                                                rechazo                                                
+-------------------------------------------------------------------------------------------------------
+ PASA   E1 Registrar documento sin subir el archivo → rechazado: El archivo no se subió al expediente.
+
+                                 ok                                  
+---------------------------------------------------------------------
+ PASA   E2 PF: INE ambos lados + constancia + comprobante = completa
+
+                                                     rechazo                                                      
+------------------------------------------------------------------------------------------------------------------
+ PASA   E3 Acta constitutiva a persona física → rechazado: El acta constitutiva solo aplica a persona moral (PM).
+
+                              ok                              
+--------------------------------------------------------------
+ PASA   E4 PM sin acta: incompleta → falta: acta_constitutiva
+
+                                         ok                                          
+-------------------------------------------------------------------------------------
+ PASA   E5 PM con INE del representante + constancia + comprobante + acta = completa
+
+                                         ok                                          
+-------------------------------------------------------------------------------------
+ PASA   E6 El vendedor subió todo pero no puede ver ni descargar nada del expediente
+
+         tipo          |         storage_path          | vigente 
+-----------------------+-------------------------------+---------
+ ine_frente            | 3/ine_frente-1.jpg            | t
+ ine_reverso           | 3/ine_reverso-1.jpg           | t
+ constancia_fiscal     | 3/constancia_fiscal-1.jpg     | t
+ comprobante_domicilio | 3/comprobante_domicilio-1.jpg | f
+ comprobante_domicilio | 3/comprobante_domicilio-2.jpg | t
+
+                                                       ok                                                       
+----------------------------------------------------------------------------------------------------------------
+ PASA   E7 Reutilización: el expediente sigue completo (4 vigentes) y el comprobante viejo queda como histórico
+
+                           ok                           
+--------------------------------------------------------
+ PASA   E8 Cobranza sí ve los 10 archivos (URL firmada)
+
+================ COTIZACIONES ================
+                                                     rechazo                                                      
+------------------------------------------------------------------------------------------------------------------
+ PASA   Q0 Crear cotización por fuera de guardar_cotizacion → rechazado: permission denied for table cotizaciones
+
+  folio   | subtotal | iva  |  total  
+----------+----------+------+---------
+ COT-0001 |  4200.00 | 0.00 | 4200.00
+
+                           ok                            
+---------------------------------------------------------
+ PASA   Q1 Cotización 3 × 620 + 2 × 210 sin IVA = $4,200
+
+                        ok                         
+---------------------------------------------------
+ PASA   Q2 Código 176: $59.28 + IVA $9.48 = $68.76
+
+                 ok                 
+------------------------------------
+ PASA   Q3 Código 102 cotiza a $950
+
+                 ok                 
+------------------------------------
+ PASA   Q4 Código 2 cotiza a $1,500
+
+ folio | precio_lista | precio_aplicado | descuento_pct | subtotal | iva | total 
+-------+--------------+-----------------+---------------+----------+-----+-------
+
+                                     ok                                     
+----------------------------------------------------------------------------
+ PASA   Q5 Descuento: 620 a $360 contra lista $400 (10 %) → $835.20 con IVA
+
+                                                                  rechazo                                                                   
+--------------------------------------------------------------------------------------------------------------------------------------------
+ PASA   Q6 Precio arriba de lista ($401 contra $400) → rechazado: Precio rechazado: código 620 a $401.00 está arriba de la lista ($400.00).
+
+                                             rechazo                                             
+-------------------------------------------------------------------------------------------------
+ PASA   Q7 Cotizar un artículo inactivo (precio $0) → rechazado: El producto 621 no está activo.
+
+                                                        rechazo                                                        
+-----------------------------------------------------------------------------------------------------------------------
+ PASA   Q8 Guardar sin elegir estado → rechazado: Elige el estado de la cotización: en espera, confirmada o cancelada.
+
+                                                     rechazo                                                      
+------------------------------------------------------------------------------------------------------------------
+ PASA   Q9 Modificar una cotización ya confirmada → rechazado: La cotización ya está confirmada y no se modifica.
+
+                              ok                               
+---------------------------------------------------------------
+ PASA   Q10 Editar una cotización en espera recalcula ($1,200)
+
+                               ok                               
+----------------------------------------------------------------
+ PASA   Q11 Otro vendedor no ve las cotizaciones del vendedor 1
+
+                                         rechazo                                         
+-----------------------------------------------------------------------------------------
+ PASA   Q12 Otro vendedor modifica la cotización → rechazado: Sin acceso a este cliente.
+
+                             ok                             
+------------------------------------------------------------
+ PASA   Q13 gerente_comercial ve todas las cotizaciones → 5
+
+================ BITÁCORA de la fase ================
+ accion | entidad_id | motivo | datos 
+--------+------------+--------+-------
+

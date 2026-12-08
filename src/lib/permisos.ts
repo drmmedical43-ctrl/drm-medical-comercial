@@ -1,0 +1,29 @@
+import type { Rol } from './types';
+
+export interface ItemMenu { ruta: string; texto: string; icono: string; roles: Rol[]; fase?: number }
+
+const DIR: Rol[] = ['director', 'gerente_comercial'];
+
+/** fase = número de fase en que se construye la pantalla (si aún no está lista se muestra como pendiente). */
+export const MENU: ItemMenu[] = [
+  { ruta: '/rendimiento', texto: 'Rendimiento', icono: '📈', roles: ['vendedor', ...DIR], fase: 5 },
+  { ruta: '/clientes', texto: 'Clientes', icono: '🏥', roles: ['vendedor', ...DIR, 'cobranza'] },
+  { ruta: '/catalogo', texto: 'Catálogo', icono: '📦', roles: ['vendedor', ...DIR, 'almacen'] },
+  { ruta: '/cotizaciones', texto: 'Cotizaciones', icono: '📝', roles: ['vendedor', ...DIR] },
+  { ruta: '/solicitudes', texto: 'Solicitudes', icono: '📄', roles: ['vendedor', ...DIR], fase: 3 },
+  { ruta: '/almacen', texto: 'Almacén', icono: '🏬', roles: ['almacen', ...DIR], fase: 3 },
+  { ruta: '/envios', texto: 'Envíos', icono: '🚚', roles: ['vendedor', ...DIR, 'almacen', 'entrega'], fase: 3 },
+  { ruta: '/cobranza', texto: 'Cobranza', icono: '💰', roles: [...DIR, 'cobranza'], fase: 4 },
+  { ruta: '/renta', texto: 'Renta de equipo', icono: '🗼', roles: ['vendedor', ...DIR, 'almacen', 'entrega'], fase: 6 },
+  { ruta: '/usuarios', texto: 'Usuarios', icono: '👥', roles: DIR },
+];
+
+export const menuPara = (rol: Rol): ItemMenu[] => MENU.filter((m) => m.roles.includes(rol));
+
+/** Cada puesto abre en su pantalla de trabajo (la checklist diaria llega en la Fase 6). */
+export const INICIO: Record<Rol, string> = {
+  vendedor: '/rendimiento', director: '/rendimiento', gerente_comercial: '/rendimiento',
+  almacen: '/almacen', entrega: '/envios', cobranza: '/cobranza',
+};
+
+export const esDireccion = (rol?: Rol | null) => rol === 'director' || rol === 'gerente_comercial';

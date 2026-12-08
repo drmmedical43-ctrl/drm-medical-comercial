@@ -1,24 +1,24 @@
 -- Caso 1: el usuario A guarda y tarda 3 s en confirmar; el usuario B guarda en ese momento
- Usuario B (con A aún abierto): REM-0002
- Usuario A: REM-0001
+ Usuario B (con A aún abierto): REM-0003
+ Usuario A: REM-0002
 -- Caso 2: dos vendedores guardan 200 solicitudes de factura cada uno, al mismo tiempo
  solicitudes | folios_distintos |  primero  |  ultimo   | consecutivos_sin_huecos | vendedor1 | vendedor2 
 -------------+------------------+-----------+-----------+-------------------------+-----------+-----------
-         401 |              401 | FACT-0001 | FACT-0401 | t                       |       201 |       200
+         404 |              404 | FACT-0001 | FACT-0404 | t                       |       204 |       200
 (1 row)
 
 -- Muestra del intercalado (los dos vendedores se alternan y no se repite ningún número):
    folio   |   quien   
 -----------+-----------
  FACT-0001 | vendedor1
- FACT-0002 | vendedor2
+ FACT-0002 | vendedor1
  FACT-0003 | vendedor1
- FACT-0004 | vendedor2
- FACT-0005 | vendedor1
+ FACT-0004 | vendedor1
+ FACT-0005 | vendedor2
  FACT-0006 | vendedor1
  FACT-0007 | vendedor2
  FACT-0008 | vendedor1
- FACT-0009 | vendedor1
- FACT-0010 | vendedor2
+ FACT-0009 | vendedor2
+ FACT-0010 | vendedor1
 (10 rows)
 

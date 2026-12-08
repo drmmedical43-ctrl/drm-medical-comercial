@@ -1,0 +1,475 @@
+================ Preparación: productos de PRUEBA con totales exactos y clientes con papelería ================
+ codigo | precio_lista | con_iva  
+--------+--------------+----------
+   9001 |     25862.07 | 30000.00
+   9002 |     51724.14 | 60000.00
+   9003 |     10344.83 | 12000.00
+   9004 |     17241.38 | 20000.00
+   9005 |      2100.00 |  2436.00
+
+================ R4: rangos exactos sin hueco (función única nivel_credito) ================
+ financiado |  nivel  | plazo 
+------------+---------+-------
+   10000.00 | contado |      
+   10000.01 | C       |    30
+   25000.00 | C       |    30
+   25000.01 | B       |    60
+   50000.00 | B       |    60
+   50000.50 | A       |    90
+
+                      ok                       
+-----------------------------------------------
+ PASA   R4-1 $10,000.00 → contado, sin crédito
+
+                  ok                  
+--------------------------------------
+ PASA   R4-2 $10,000.01 → C (30 días)
+
+                  ok                  
+--------------------------------------
+ PASA   R4-3 $50,000.00 → B (60 días)
+
+                  ok                  
+--------------------------------------
+ PASA   R4-4 $50,000.50 → A (90 días)
+
+================ R2: anticipo capturado en la solicitud; nivel sobre el financiado ================
+   folio   |  total   | anticipo | monto_financiado | nivel | plazo_dias 
+-----------+----------+----------+------------------+-------+------------
+ FACT-0007 | 30000.00 |  8000.00 |         22000.00 |       |           
+
+                                            ok                                             
+-------------------------------------------------------------------------------------------
+ PASA   R2-1 Total $30,000 − anticipo $8,000 = financiado $22,000 → solo nivel C (30 días)
+
+   folio   |  total   | anticipo | monto_financiado | nivel | plazo_dias 
+-----------+----------+----------+------------------+-------+------------
+ FACT-0008 | 60000.00 | 15000.00 |         45000.00 |       |           
+
+                                             ok                                             
+--------------------------------------------------------------------------------------------
+ PASA   R2-2 Total $60,000 − anticipo $15,000 = financiado $45,000 → solo nivel B (60 días)
+
+   folio   |  total   | anticipo | monto_financiado 
+-----------+----------+----------+------------------
+ FACT-0009 | 12000.00 |  3000.00 |          9000.00
+
+                                           ok                                            
+-----------------------------------------------------------------------------------------
+ PASA   R2-3 Total $12,000 − anticipo $3,000 = financiado $9,000 → sin crédito (contado)
+
+   folio   |  total  | anticipo | monto_financiado 
+-----------+---------+----------+------------------
+ FACT-0010 | 2436.00 |   436.00 |          2000.00
+
+                                                  ok                                                  
+------------------------------------------------------------------------------------------------------
+ PASA   R2-4 Caso v10: $2,436 con anticipo $436 → financiado $2,000 = contado (confirmado 2026-12-08)
+
+                                   ok                                    
+-------------------------------------------------------------------------
+ PASA   R2-5 El caso v10 de $2,000 financiado no abre cuenta en Cobranza
+
+================ «Créditos nuevos»: respuestas y reglas de la decisión ================
+ id |   folio   | monto_financiado | nivel |   estado    
+----+-----------+------------------+-------+-------------
+  3 | FACT-0007 |         22000.00 | C     | en_revision
+  4 | FACT-0008 |         45000.00 | B     | en_revision
+
+                                                         rechazo                                                          
+--------------------------------------------------------------------------------------------------------------------------
+ PASA   CN1 «No aceptado» sin nota para el vendedor → rechazado: Escribe una nota para el vendedor (qué falta o por qué).
+
+                                                                    rechazo                                                                    
+-----------------------------------------------------------------------------------------------------------------------------------------------
+ PASA   CN2 Monto menor de $10,000 o menos (sería contado) → rechazado: Monto menor inválido: debe ser menor a $22000.00 y mayor a $10,000.00.
+
+                                                            rechazo                                                             
+--------------------------------------------------------------------------------------------------------------------------------
+ PASA   CN3 «Monto menor» igual a lo pedido → rechazado: Monto menor inválido: debe ser menor a $22000.00 y mayor a $10,000.00.
+
+   estado    
+-------------
+ no_aceptado
+
+  estado  
+----------
+ aceptado
+
+                                      rechazo                                       
+------------------------------------------------------------------------------------
+ PASA   CN4 Cambiar una decisión ya tomada → rechazado: El crédito ya fue decidido.
+
+                                                             rechazo                                                              
+----------------------------------------------------------------------------------------------------------------------------------
+ PASA   CN5 Autorizar con crédito no aceptado → rechazado: El crédito no fue aceptado: cancela la solicitud o cámbiala a contado.
+
+   folio   |   estado    |                    notas_para_vendedor                     | aviso_importante 
+-----------+-------------+------------------------------------------------------------+------------------
+ FACT-0007 | no_aceptado | Falta comprobante de domicilio reciente (menos de 3 meses) | t
+ FACT-0008 | aceptado    |                                                            | f
+
+ marcar_aviso_credito_visto 
+----------------------------
+ 
+
+                                    ok                                    
+--------------------------------------------------------------------------
+ PASA   CN6 El vendedor ve la nota de «no aceptado» y la marca como vista
+
+                                                rechazo                                                 
+--------------------------------------------------------------------------------------------------------
+ PASA   CN7 El vendedor edita un crédito directamente → rechazado: permission denied for table creditos
+
+                                     rechazo                                     
+---------------------------------------------------------------------------------
+ PASA   CN8 Otro vendedor marca el aviso ajeno → rechazado: Aviso no encontrado.
+
+                         ok                         
+----------------------------------------------------
+ PASA   CN9 Otro vendedor no ve los créditos ajenos
+
+================ Restructurar plazo (v10): 60 → 90 y 90 → 30, gerente rechazado ================
+   folio   |  total   | anticipo |  saldo   | plazo_dias | seccion 
+-----------+----------+----------+----------+------------+---------
+ FACT-0008 | 60000.00 | 15000.00 | 45000.00 |         60 | 60
+
+                                                       rechazo                                                        
+----------------------------------------------------------------------------------------------------------------------
+ PASA   RE1 gerente_comercial restructura 60 → 90 → rechazado: Solo Cobranza o Director pueden restructurar un plazo.
+
+                                          rechazo                                           
+--------------------------------------------------------------------------------------------
+ PASA   RE2 Restructura sin motivo → rechazado: El motivo de la restructura es obligatorio.
+
+ plazo_anterior | plazo_nuevo 
+----------------+-------------
+             60 |          90
+
+ plazo_anterior | plazo_nuevo 
+----------------+-------------
+             90 |          30
+
+ plazo_anterior | plazo_nuevo |                   motivo                   
+----------------+-------------+--------------------------------------------
+             60 |          90 | Cliente pidió más tiempo por cierre de año
+             90 |          30 | Se acordó pago en 30 días
+
+                               ok                                
+-----------------------------------------------------------------
+ PASA   RE3 Historial 60 → 90 → 30 y la cuenta cambia de sección
+
+                                                rechazo                                                
+-------------------------------------------------------------------------------------------------------
+ PASA   RE4 Cambiar el plazo sin restructura → rechazado: permission denied for table cobranza_cuentas
+
+                         ok                         
+----------------------------------------------------
+ PASA   RE5 Las dos restructuras quedan en bitácora
+
+================ R3: cliente con $69,600 abierto pide un crédito nuevo de $20,000 ================
+ folio | total | nivel | requiere_autorizacion_especial 
+-------+-------+-------+--------------------------------
+
+ folio | total | monto_financiado | nivel | saldo_abierto_al_solicitar | requiere_autorizacion_especial 
+-------+-------+------------------+-------+----------------------------+--------------------------------
+
+                                                     ok                                                     
+------------------------------------------------------------------------------------------------------------
+ PASA   R3-1 Con $69,600 abierto, el crédito nuevo de $20,000 nace marcado «requiere autorización especial»
+
+                                                                 rechazo                                                                 
+-----------------------------------------------------------------------------------------------------------------------------------------
+ PASA   R3-2 El gerente_comercial da la autorización especial → rechazado: Solo Cobranza o Director pueden dar la autorización especial.
+
+                                                                            rechazo                                                                             
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ PASA   R3-3 Autorizar la solicitud sin la autorización especial → rechazado: El crédito de FACT-0012 está en revisión: primero Cobranza o Director lo deciden.
+
+                                                                                   rechazo                                                                                   
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ PASA   R3-4 Cobranza acepta sin dar antes la autorización especial → rechazado: Requiere autorización especial (cliente con saldo abierto de $69600.00) antes de aceptarse.
+
+                                               rechazo                                               
+-----------------------------------------------------------------------------------------------------
+ PASA   R3-5 Autorización especial sin motivo → rechazado: La autorización especial requiere motivo.
+
+ autorizada 
+------------
+ t
+
+  estado  
+----------
+ aceptado
+
+ hoy | quien |   rol    |                                motivo                                 | saldo_abierto |  monto   
+-----+-------+----------+-----------------------------------------------------------------------+---------------+----------
+ t   |       | cobranza | Cliente con 5 años de pagos puntuales; la cuenta abierta aún no vence | 69600.00      | 20000.00
+
+                                              ok                                               
+-----------------------------------------------------------------------------------------------
+ PASA   R3-6 Bitácora: quién (Cobranza), cuándo, motivo, saldo abierto $69,600 y monto $20,000
+
+ sigue_su_flujo 
+----------------
+ autorizada
+
+                                               ok                                               
+------------------------------------------------------------------------------------------------
+ PASA   R3-7 Con la autorización especial la solicitud sigue su flujo (autorizada y con cuenta)
+
+================ Historial y recomendación: solo cuentas realmente liquidadas ================
+                                                                                               historial                                                                                               
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ {"tarde": 0, "a_tiempo": 0, "abiertas": 2, "vencidas": 0, "liquidadas": 0, "dias_promedio": null, "recomendacion": "precaucion", "saldo_abierto": 89600.00, "saldo_vencido": 0, "monto_liquidado": 0}
+
+                                              ok                                               
+-----------------------------------------------------------------------------------------------
+ PASA   H1 $69,600 abierto con $0 pagados NO cuenta como liquidado: recomendación «precaución»
+
+                                                 rechazo                                                 
+---------------------------------------------------------------------------------------------------------
+ PASA   H2 El vendedor consulta el historial de crédito → rechazado: Sin acceso al historial de crédito.
+
+================ Saldo y EXTREMA: cuenta de $20,000 vencida, abono de $5,000 ================
+   folio   |  total   | anticipo |  saldo   | estado  | alerta_vencida | alerta_extrema | dias_vencida 
+-----------+----------+----------+----------+---------+----------------+----------------+--------------
+ FACT-0012 | 20000.00 |     0.00 | 20000.00 | vencida | t              | t              |           10
+
+                        ok                         
+---------------------------------------------------
+ PASA   S1 Vencida sin ningún pago: alerta EXTREMA
+
+  abono  
+---------
+ 5000.00
+
+   folio   |  total   |  saldo   | estado  | alerta_vencida | alerta_extrema 
+-----------+----------+----------+---------+----------------+----------------
+ FACT-0012 | 20000.00 | 15000.00 | vencida | t              | f
+
+                                                 ok                                                 
+----------------------------------------------------------------------------------------------------
+ PASA   S2 Abono de $5,000 → saldo $15,000, la EXTREMA deja de existir y la alerta de vencida sigue
+
+                                                         rechazo                                                         
+-------------------------------------------------------------------------------------------------------------------------
+ PASA   S3 Liquidación por monto distinto al saldo → rechazado: La liquidación debe ser por el saldo exacto ($15000.00).
+
+                                                                rechazo                                                                 
+----------------------------------------------------------------------------------------------------------------------------------------
+ PASA   S4 Abono que liquida (debe registrarse como liquidación) → rechazado: Ese monto liquida la cuenta: regístralo como liquidación.
+
+ liquidaron_antes | cobrado_antes 
+------------------+---------------
+ 0                | 5000.00
+
+                                              ok                                              
+----------------------------------------------------------------------------------------------
+ PASA   K1 Antes de liquidar: «Clientes que liquidaron» = 0 y el abono suma $5,000 al cobrado
+
+    tipo     
+-------------
+ liquidacion
+
+   folio   | saldo |  estado   | liquidada_hoy 
+-----------+-------+-----------+---------------
+ FACT-0012 |  0.00 | liquidada | t
+
+                                         ok                                         
+------------------------------------------------------------------------------------
+ PASA   S5 Liquidación por el saldo exacto ($15,000): cuenta liquidada, sin alertas
+
+                                    rechazo                                     
+--------------------------------------------------------------------------------
+ PASA   S6 Pago a cuenta ya liquidada → rechazado: La cuenta ya está liquidada.
+
+                                       ok                                       
+--------------------------------------------------------------------------------
+ PASA   K2 Al liquidar: «Clientes que liquidaron» = 1 y cobrado del día $20,000
+
+                                         ok                                          
+-------------------------------------------------------------------------------------
+ PASA   K3 Periodo personalizado sin movimientos (los 30 días anteriores): todo en 0
+
+                                       rechazo                                        
+--------------------------------------------------------------------------------------
+ PASA   K4 Periodo con fecha final antes de la inicial → rechazado: Periodo inválido.
+
+ recomendacion_tras_liquidar_tarde 
+-----------------------------------
+ revisar
+
+                                              rechazo                                              
+---------------------------------------------------------------------------------------------------
+ PASA   K5 El vendedor consulta los KPI de cobranza → rechazado: Sin acceso a los KPI de cobranza.
+
+                       ok                        
+-------------------------------------------------
+ PASA   K6 El vendedor no ve cuentas de cobranza
+
+================ Crédito aceptado por MONTO MENOR: se cubre con más anticipo ================
+ folio | total | monto_financiado | nivel 
+-------+-------+------------------+-------
+
+        estado        | monto_aprobado | nivel_aprobado | plazo_aprobado 
+----------------------+----------------+----------------+----------------
+ aceptado_monto_menor |       22000.00 | C              |             30
+
+                                                                            rechazo                                                                            
+---------------------------------------------------------------------------------------------------------------------------------------------------------------
+ PASA   MM1 Autorizar sin cubrir la diferencia → rechazado: Crédito aceptado por $22000.00 (menos de lo pedido): primero sube el anticipo o recorta el pedido.
+
+                                      rechazo                                       
+------------------------------------------------------------------------------------
+ PASA   MM2 Otro vendedor cubre la diferencia → rechazado: Solicitud no encontrada.
+
+                                                                                                   rechazo                                                                                                    
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ PASA   MM3 Anticipo de $5,000 no alcanza (financiado $25,000 > $22,000) → rechazado: Aún faltan $3000.00: el financiado ($25000.00) pasa del monto aprobado ($22000.00). Sube más el anticipo o recorta más.
+
+                                           rechazo                                            
+----------------------------------------------------------------------------------------------
+ PASA   MM4 Sin subir anticipo ni recortar → rechazado: Sube el anticipo o recorta el pedido.
+
+ ajuste_forma | financiado_final | nivel_final | plazo_final 
+--------------+------------------+-------------+-------------
+ anticipo     |         22000.00 | C           |          30
+
+                                             ok                                             
+--------------------------------------------------------------------------------------------
+ PASA   MM5 Anticipo sube a $8,000 → financiado $22,000 = monto aprobado, nivel C (30 días)
+
+                               rechazo                                
+----------------------------------------------------------------------
+ PASA   MM6 Cubrir dos veces → rechazado: La diferencia ya se cubrió.
+
+   folio   |  total   | anticipo |  saldo   | plazo_dias 
+-----------+----------+----------+----------+------------
+ FACT-0013 | 30000.00 |  8000.00 | 22000.00 |         30
+
+                                     ok                                      
+-----------------------------------------------------------------------------
+ PASA   MM7 La cuenta nace con $30,000 − anticipo $8,000 = $22,000 a 30 días
+
+                            ok                             
+-----------------------------------------------------------
+ PASA   MM8 Cómo se cubrió la diferencia queda en bitácora
+
+================ Crédito aceptado por MONTO MENOR: si no hay más anticipo, se recorta ================
+ folio | total | monto_financiado | nivel 
+-------+-------+------------------+-------
+
+                                                  rechazo                                                   
+------------------------------------------------------------------------------------------------------------
+ PASA   MM9 El «recorte» sube la cantidad → rechazado: Código 2: el recorte solo baja la cantidad (hoy 20).
+
+                                                                                              rechazo                                                                                               
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ PASA   MM10 Recorte a 12 piezas no alcanza ($20,880 > $20,000) → rechazado: Aún faltan $880.00: el financiado ($20880.00) pasa del monto aprobado ($20000.00). Sube más el anticipo o recorta más.
+
+ ajuste_forma | financiado_final | nivel_final 
+--------------+------------------+-------------
+ recorte      |         19140.00 | C
+
+                                               ok                                               
+------------------------------------------------------------------------------------------------
+ PASA   MM11 Recorte a 11 piezas: 11 × $1,500 + IVA = $19,140 ≤ $20,000, mismo precio congelado
+
+================ Cirugía: el anticipo cubre todo el consumo → cuenta sin saldo y saldo a favor ================
+ folio | estimado | anticipo | monto_financiado | nivel 
+-------+----------+----------+------------------+-------
+
+                                                      rechazo                                                       
+--------------------------------------------------------------------------------------------------------------------
+ PASA   RU1 El gerente_comercial usa «Re-utilizar» → rechazado: Solo Cobranza o Director pueden usar «Re-utilizar».
+
+                                                                                 rechazo                                                                                 
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ PASA   RU2 «Re-utilizar» cuando el consumo no supera lo autorizado → rechazado: El consumo ($3480.00) no supera lo autorizado ($17400.00): no hace falta «Re-utilizar».
+
+   folio   | es_a8 |  total  
+-----------+-------+---------
+ FACT-0015 | t     | 3480.00
+
+   folio   |  total  | anticipo | saldo |  estado   | provisional | alerta_extrema 
+-----------+---------+----------+-------+-----------+-------------+----------------
+ FACT-0015 | 3480.00 |  3480.00 |  0.00 | liquidada | f           | f
+
+                                                 ok                                                 
+----------------------------------------------------------------------------------------------------
+ PASA   SF1 Consumo 2 × $1,500 + IVA = $3,480 con anticipo de $6,000: la cuenta se cierra sin saldo
+
+  monto  
+---------
+ 2520.00
+
+                                  ok                                   
+-----------------------------------------------------------------------
+ PASA   SF2 El sobrante de $2,520 queda como saldo a favor del cliente
+
+                              ok                              
+--------------------------------------------------------------
+ PASA   SF3 El historial del cliente muestra el saldo a favor
+
+                                      ok                                       
+-------------------------------------------------------------------------------
+ PASA   SF4 La cuenta cerrada por anticipo cuenta en «Clientes que liquidaron»
+
+                                           rechazo                                           
+---------------------------------------------------------------------------------------------
+ PASA   SF5 Pago a una cuenta cerrada por anticipo → rechazado: La cuenta ya está liquidada.
+
+                                                      rechazo                                                       
+--------------------------------------------------------------------------------------------------------------------
+ PASA   SF6 Editar un saldo a favor → rechazado: saldos_favor es un registro histórico: no se modifica ni se borra.
+
+                            ok                            
+----------------------------------------------------------
+ PASA   SF7 El vendedor ve el saldo a favor de su cliente
+
+================ KPI y alertas del día (Cobranza) ================
+                                      ok                                       
+-------------------------------------------------------------------------------
+ PASA   AL1 Plazo de 30 días con 28 transcurridos: «por vencer» (3 días antes)
+
+ seccion | cuentas |  saldo   
+---------+---------+----------
+ 30      |       3 | 86140.00
+ 60      |       1 | 26800.00
+ 90      |       1 | 69600.00
+
+                                                                                                                                                                                        kpi_dia                                                                                                                                                                                        
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ {"desde": "2026-12-08", "hasta": "2026-12-08", "cobrado": 20000.00, "extremas": 0, "vencidas": 0, "anticipos": 3480.00, "num_pagos": 2, "por_vencer": 1, "en_revision": 0, "saldo_vencido": 0, "cartera_abierta": 182540.00, "creditos_nuevos": 9, "cuentas_abiertas": 5, "creditos_aceptados": 8, "cuentas_liquidadas": 2, "creditos_no_aceptados": 1, "clientes_que_liquidaron": 2}
+
+================ CONTPAQi: solo dirección y gerente_comercial ================
+                                                 rechazo                                                 
+---------------------------------------------------------------------------------------------------------
+ PASA   CQ1 Cobranza captura CONTPAQi → rechazado: Solo dirección o gerente_comercial capturan CONTPAQi.
+
+   folio   | contpaqi_folio 
+-----------+----------------
+ FACT-0015 | B-1
+
+                           ok                           
+--------------------------------------------------------
+ PASA   CQ2 gerente_comercial captura el folio CONTPAQi
+
+================ Seguridad (repaso en la base de la Fase 4) ================
+                             ok                             
+------------------------------------------------------------
+ PASA   SG1 Vendedor lee producto_costos: 0 renglones (RLS)
+
+                         ok                         
+----------------------------------------------------
+ PASA   SG2 Vendedor no ve las fotos del expediente
+
+                                               rechazo                                               
+-----------------------------------------------------------------------------------------------------
+ PASA   SG3 Vendedor restructura → rechazado: Solo Cobranza o Director pueden restructurar un plazo.
+
+                                           rechazo                                            
+----------------------------------------------------------------------------------------------
+ PASA   SG4 Vendedor registra un pago → rechazado: Solo Cobranza o Dirección registran pagos.
+

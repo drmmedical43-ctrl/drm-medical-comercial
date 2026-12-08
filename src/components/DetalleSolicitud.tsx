@@ -3,7 +3,7 @@ import { supabase, mensajeError } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { q, useCarga } from '../lib/datos';
 import { ESTADO_CRED, ESTADO_SOL, FLUJO_TXT, fecha, fechaHora, pesos } from '../lib/format';
-import { esDireccion } from '../lib/permisos';
+import { decideCredito, esDireccion } from '../lib/permisos';
 import type { Cliente, Credito, DocumentoVenta, Envio, Solicitud, SolicitudItem } from '../lib/types';
 import Modal from './Modal';
 
@@ -56,7 +56,8 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
         <span className={`etiqueta ${s.tipo}`}>{s.tipo === 'factura' ? 'Factura' : 'Remisión'}</span>
         <span className={`etiqueta ${s.estado}`}>{ESTADO_SOL[s.estado]}</span>
         {credito && <span className={`etiqueta ${credito.estado === 'aceptado' ? 'ok' : credito.estado === 'no_aceptado' ? 'cancelada' : 'en_espera'}`}>{ESTADO_CRED[credito.estado]} · nivel {credito.nivel}, {credito.plazo_dias} días</span>}
-        {credito?.requiere_autorizacion_especial && <span className="etiqueta vencida">Requiere autorización especial</span>}
+        {credito?.requiere_autorizacion_especial && <span className={`etiqueta ${credito.autorizacion_especial_por ? 'ok' : 'vencida'}`}>{credito.autorizacion_especial_por ? 'Autorización especial dada' : 'Requiere autorización especial'}</span>}
+        {credito?.estado === 'aceptado_monto_menor' && <span className={`etiqueta ${credito.ajuste_en ? 'ok' : 'por_vencer'}`}>Aprobado {pesos(credito.monto_aprobado)}{credito.ajuste_en ? ` · cubierto (${credito.ajuste_forma?.replace(/_/g, ' ')})` : ' · falta cubrir la diferencia'}</span>}
         {s.con_credito && !credito && <span className="etiqueta">Financiado ≤ $10,000: contado, sin crédito</span>}
       </div>
       <div className="rejilla-2">
@@ -98,7 +99,7 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
         <div className="total"><span>Total{cirugia ? ' estimado' : ''}</span><span>{pesos(s.total)}</span></div>
       </div>
 
-      {docs.length > 0 && <Documentos docs={docs} puedeCapturar={dir || rol === 'cobranza'} onCambio={() => { setCambio(true); recargar(); }} />}
+      {docs.length > 0 && <Documentos docs={docs} puedeCapturar={dir} onCambio={() => { setCambio(true); recargar(); }} />}
       {envio && (
         <div className="tarjeta celeste" style={{ marginTop: 12 }}>
           <b>Envío</b> · <span className={`etiqueta ${envio.estado}`}>{envio.estado === 'entregado' ? 'Entregado' : 'En tránsito'}</span>{' '}
@@ -131,6 +132,12 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
         )}
         {s.estado === 'entregada' && cirugia && almacen && (
           <button className="btn" disabled={trabajando} onClick={() => accion('registrar_consumo', { p_id: s.id, p_renglones: items.map((i) => ({ solicitud_item_id: i.id, consumida: num(i.id, 'consumida', i.cantidad_surtida), buen_estado: num(i.id, 'buen', 0), danada: num(i.id, 'danada', 0) })) }, 'Consumo registrado; lo devuelto en buen estado ya reingresó al stock.')}>Registrar consumo y devolución</button>
+        )}
+        {s.estado === 'consumo_registrado' && credito && decideCredito(rol) && (
+          <>
+            <input className="caja" style={{ maxWidth: 240 }} placeholder="Motivo para «Re-utilizar»" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+            <button className="btn sec" disabled={trabajando || !motivo.trim()} onClick={() => accion('reutilizar', { p_solicitud: s.id, p_motivo: motivo }, '«Re-utilizar» registrado: el consumo real quedó autorizado. Ya puedes generar la A8.')}>Re-utilizar</button>
+          </>
         )}
         {s.estado === 'consumo_registrado' && (dir || rol === 'cobranza') && (
           <button className="btn marino" disabled={trabajando} onClick={() => accion('generar_a8', { p_id: s.id }, 'Factura A8 generada solo por lo consumido.')}>Generar factura A8</button>

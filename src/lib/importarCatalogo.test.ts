@@ -8,7 +8,9 @@ import { validaCliente, validaRFC } from './rfc';
 // El Excel real NO se guarda en el repositorio (trae costos). Ruta por variable de entorno.
 const EXCEL = process.env.DRM_EXCEL ?? '';
 
-describe.skipIf(!EXCEL || !existsSync(EXCEL))('Importación del Excel real de DRM', async () => {
+const HAY_EXCEL = !!EXCEL && existsSync(EXCEL);
+describe.skipIf(!HAY_EXCEL)('Importación del Excel real de DRM', async () => {
+  if (!HAY_EXCEL) return;   // vitest evalúa el cuerpo aunque se salte: sin Excel no se lee nada
   const buf = readFileSync(EXCEL);
   const hojas = await leerHojas(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer);
   const r = leerCatalogo(hojas);

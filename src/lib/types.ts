@@ -43,9 +43,24 @@ export interface SolicitudItem {
   precio_origen: 'cotizacion' | 'lista'; precio_lista_ref: number; descuento_heredado_pct: number; importe: number;
   cantidad_surtida: number; cantidad_consumida: number | null; devuelta_buen_estado: number; devuelta_danada: number;
 }
+export type EstadoCredito = 'en_revision' | 'aceptado' | 'no_aceptado' | 'aceptado_monto_menor';
 export interface Credito {
-  id: number; solicitud_id: number; monto_financiado: number; nivel: 'C' | 'B' | 'A'; plazo_dias: number; estado: string;
-  requiere_autorizacion_especial: boolean; monto_aprobado: number | null; plazo_aprobado: number | null; notas_para_vendedor: string | null;
+  id: number; solicitud_id: number; cliente_id: number; monto_financiado: number; nivel: 'C' | 'B' | 'A'; plazo_dias: number; estado: EstadoCredito;
+  requiere_autorizacion_especial: boolean; saldo_abierto_al_solicitar: number;
+  autorizacion_especial_por: string | null; autorizacion_especial_en: string | null; autorizacion_especial_motivo: string | null;
+  monto_aprobado: number | null; nivel_aprobado: string | null; plazo_aprobado: number | null;
+  decidido_por: string | null; decidido_en: string | null; notas_para_vendedor: string | null; creado_en: string;
+  aviso_importante: boolean; vendedor_visto_en: string | null;
+  financiado_final: number | null; nivel_final: string | null; plazo_final: number | null; ajuste_forma: string | null; ajuste_en: string | null;
+}
+export interface HistorialCredito {
+  liquidadas: number; a_tiempo: number; tarde: number; dias_promedio: number | null; monto_liquidado: number; abiertas: number;
+  saldo_abierto: number; vencidas: number; saldo_vencido: number; recomendacion: 'precaucion' | 'favorable' | 'revisar' | 'sin_historial'; saldo_a_favor: number;
+}
+export interface KpiCobranza {
+  desde: string; hasta: string; cobrado: number; num_pagos: number; anticipos: number; cuentas_liquidadas: number; clientes_que_liquidaron: number;
+  creditos_nuevos: number; creditos_aceptados: number; creditos_no_aceptados: number; cartera_abierta: number; cuentas_abiertas: number;
+  saldo_vencido: number; por_vencer: number; vencidas: number; extremas: number; en_revision: number;
 }
 export interface DocumentoVenta {
   id: number; tipo: 'factura' | 'remision'; es_a8: boolean; folio: string; solicitud_id: number; cliente_id: number; vendedor_id: string | null;

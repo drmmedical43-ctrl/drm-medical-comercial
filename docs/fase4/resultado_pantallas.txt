@@ -1,0 +1,32 @@
+PASA   Cobranza abre en su pantalla de trabajo (Cobranza)
+PASA   Aviso de cuentas EXTREMA arriba de la lista
+PASA   Sección 30 días muestra solo sus cuentas (la de 90 va en su sección)
+PASA   La alerta EXTREMA se muestra tal como la derivó la vista
+PASA   Sección 90 días muestra la cuenta de $69,600
+PASA   Excel de deudores se descarga como deudores_2026-12-08.xlsx
+PASA   Excel: 3 deudores (EXTREMA primero) + renglón TOTAL; la cuenta liquidada no aparece
+PASA   Excel: total de saldos $20,000 + $22,000 + $69,600 = $111,600
+PASA   Abono de $5,000: la app manda cuenta, tipo y monto (el saldo lo recalcula la vista)
+PASA   Liquidación: el monto es el saldo exacto y no se edita
+PASA   Restructurar plazo 30 → 90 con motivo
+PASA   R3: el crédito nuevo muestra «requiere autorización especial» con el saldo abierto de $69,600
+PASA   Historial: $69,600 abierto sin liquidar → recomendación «Precaución»
+PASA   R3: «Aceptar» bloqueado hasta dar la autorización especial
+PASA   R3: Cobranza da la autorización especial con motivo
+PASA   gerente_comercial no ve botones para decidir ni para R3
+PASA   gerente_comercial no puede restructurar
+PASA   KPI Día: 2026-12-08 a 2026-12-08
+PASA   KPI Semana: del lunes a hoy
+PASA   KPI Mes: del día 1 a hoy
+PASA   KPI Personalizado: 1 al 30 de noviembre
+PASA   Flujo de trabajo: en revisión, no aceptado y monto menor sí; el «aceptado» sin aviso no aparece
+PASA   La nota de Cobranza llega al vendedor
+PASA   Monto menor: $5,000 de anticipo no alcanza (faltan $3,000)
+PASA   Con $8,000: financiado $22,000 → nivel C, 30 días
+PASA   Monto menor: la app manda el anticipo nuevo; la base valida
+PASA   Recorte a 12 piezas: aún pasa por $880
+PASA   Recorte a 11 piezas: manda solo cantidades (precio congelado)
+PASA   «Enterado» marca el aviso como visto
+PASA   El vendedor no tiene Cobranza en su menú
+
+30 de 30 casos de pantalla pasan

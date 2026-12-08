@@ -15,7 +15,8 @@ export const MENU: ItemMenu[] = [
   { ruta: '/facturas', texto: 'Facturas y remisiones', icono: '🧾', roles: ['vendedor', ...DIR, 'cobranza'] },
   { ruta: '/almacen', texto: 'Almacén', icono: '🏬', roles: ['almacen', ...DIR] },
   { ruta: '/envios', texto: 'Envíos', icono: '🚚', roles: ['vendedor', ...DIR, 'almacen', 'entrega'] },
-  { ruta: '/cobranza', texto: 'Cobranza', icono: '💰', roles: [...DIR, 'cobranza'], fase: 4 },
+  { ruta: '/flujo', texto: 'Flujo de trabajo', icono: '🔔', roles: ['vendedor'] },
+  { ruta: '/cobranza', texto: 'Cobranza', icono: '💰', roles: [...DIR, 'cobranza'] },
   { ruta: '/renta', texto: 'Renta de equipo', icono: '🗼', roles: ['vendedor', ...DIR, 'almacen', 'entrega'], fase: 6 },
   { ruta: '/usuarios', texto: 'Usuarios', icono: '👥', roles: DIR },
 ];
@@ -27,5 +28,8 @@ export const INICIO: Record<Rol, string> = {
   vendedor: '/rendimiento', director: '/rendimiento', gerente_comercial: '/rendimiento',
   almacen: '/almacen', entrega: '/envios', cobranza: '/cobranza',
 };
+
+/** Deciden créditos, dan la autorización especial (R3), restructuran y usan «Re-utilizar». gerente_comercial no. */
+export const decideCredito = (rol?: Rol | null) => rol === 'director' || rol === 'cobranza';
 
 export const esDireccion = (rol?: Rol | null) => rol === 'director' || rol === 'gerente_comercial';

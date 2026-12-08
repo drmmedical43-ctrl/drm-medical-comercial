@@ -25,3 +25,7 @@ export const ESTADO_CRED: Record<string, string> = {
   en_revision: 'Crédito en revisión', aceptado: 'Crédito aceptado', no_aceptado: 'Crédito no aceptado', aceptado_monto_menor: 'Aceptado por monto menor',
 };
 export const FLUJO_TXT: Record<string, string> = { venta_directa: 'Venta directa', cirugia_programada: 'Cirugía programada' };
+export const RECOMENDACION: Record<string, { texto: string; clase: string }> = {
+  precaucion: { texto: 'Precaución', clase: 'vencida' }, favorable: { texto: 'Favorable', clase: 'ok' },
+  revisar: { texto: 'Revisar: pagó tarde', clase: 'por_vencer' }, sin_historial: { texto: 'Sin historial', clase: '' },
+};

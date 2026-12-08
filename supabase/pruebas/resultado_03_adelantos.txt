@@ -19,9 +19,9 @@
 ------------------------------------------------------------
  PASA   R1c Sin cotización: lista $400 → $800 + $128 = $928
 
-                                                                 rechazo                                                                  
-------------------------------------------------------------------------------------------------------------------------------------------
- PASA   R1d Editar precio de renglón en solicitud → rechazado: Precio congelado: el precio de un renglón de solicitud no se puede editar.
+                                                  rechazo                                                  
+-----------------------------------------------------------------------------------------------------------
+ PASA   R1d Editar precio de renglón en solicitud → rechazado: permission denied for table solicitud_items
 
                                                                     rechazo                                                                    
 -----------------------------------------------------------------------------------------------------------------------------------------------

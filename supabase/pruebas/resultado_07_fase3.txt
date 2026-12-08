@@ -204,6 +204,10 @@
 -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
  PASA   P8 A8 con consumo ($19,140) arriba de lo autorizado ($17,400) → rechazado: El consumo ($19140.00) supera lo autorizado ($17400.00): requiere «Re-utilizar» de Cobranza o Director.
 
+ monto_autorizado_previo | monto_consumo 
+-------------------------+---------------
+                17400.00 |      19140.00
+
    folio   |  total   
 -----------+----------
  FACT-0006 | 19140.00
@@ -216,6 +220,10 @@
 --------------------------------------------------------------------------------------------------------------
  PASA   P9 Tras «Re-utilizar», la A8 sale por 11 × $1,500 + IVA = $19,140 y la cuenta deja de ser provisional
 
+                                                                   rechazo                                                                   
+---------------------------------------------------------------------------------------------------------------------------------------------
+ PASA   K0 Cobranza captura CONTPAQi (solo dirección y gerente_comercial) → rechazado: Solo dirección o gerente_comercial capturan CONTPAQi.
+
                                                                         rechazo                                                                         
 --------------------------------------------------------------------------------------------------------------------------------------------------------
  PASA   K1 UUID CONTPAQi inválido → rechazado: new row for relation "documentos_venta" violates check constraint "documentos_venta_contpaqi_uuid_check"
@@ -224,9 +232,9 @@
 -----------+----------------+--------------------------------------
  FACT-0006 | A-1234         | 6f9619ff-8b86-d011-b42d-00c04fc964ff
 
-                                         rechazo                                         
------------------------------------------------------------------------------------------
- PASA   K2 El vendedor captura CONTPAQi → rechazado: Sin permiso para capturar CONTPAQi.
+                                                  rechazo                                                  
+-----------------------------------------------------------------------------------------------------------
+ PASA   K2 El vendedor captura CONTPAQi → rechazado: Solo dirección o gerente_comercial capturan CONTPAQi.
 
                                                                           ok                                                                          
 ------------------------------------------------------------------------------------------------------------------------------------------------------

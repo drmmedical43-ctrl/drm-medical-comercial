@@ -5,19 +5,16 @@ set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000
 select public.guardar_cotizacion(null, 1, true, '[{"codigo":620,"cantidad":2,"precio_aplicado":360}]', 'confirmada') \g /dev/null
 select pruebas.rechazo($$select public.guardar_cotizacion(null, 1, true, '[{"codigo":620,"cantidad":1,"precio_aplicado":401}]', 'en_espera')$$, 'R1a Descuento arriba de lista ($401 vs $400)');
 select folio, subtotal, iva, total from public.cotizaciones order by id desc limit 1;
--- Solicitud DESDE la cotización: la app manda precio 999 a propósito; la base lo ignora y hereda $360
-insert into public.solicitudes (tipo, cliente_id, cotizacion_id) select 'factura', 1, max(id) from public.cotizaciones;
-insert into public.solicitud_items (solicitud_id, producto_codigo, cantidad, cotizacion_item_id, precio_unitario)
-  select (select max(id) from public.solicitudes), 620, 2, (select max(id) from public.cotizacion_items), 999;
+-- Solicitud DESDE la cotización (crear_solicitud, script 11): el precio nunca lo manda la app; la base hereda $360
+select (public.crear_solicitud('factura', 'venta_directa', 1, (select max(id) from public.cotizaciones), null, 'PUE', 'G03', '03 Transferencia', false, false, 0)).folio \g /dev/null
 select s.folio, i.precio_unitario, i.precio_origen, i.precio_lista_ref, i.descuento_heredado_pct, s.subtotal, s.iva, s.total
   from public.solicitudes s join public.solicitud_items i on i.solicitud_id = s.id where s.id = (select max(id) from public.solicitudes);
 select pruebas.ok((select total = 835.20 from public.solicitudes where id = (select max(id) from public.solicitudes)), 'R1b Desde cotización: $720 + $115.20 = $835.20');
-insert into public.solicitudes (tipo, cliente_id) values ('factura', 1);
-insert into public.solicitud_items (solicitud_id, producto_codigo, cantidad) select max(id), 620, 2 from public.solicitudes;
+select (public.crear_solicitud('factura', 'venta_directa', 1, null, '[{"codigo":620,"cantidad":2}]', 'PUE', 'G03', '03 Transferencia', false, false, 0)).folio \g /dev/null
 select pruebas.ok((select total = 928 and subtotal = 800 from public.solicitudes where id = (select max(id) from public.solicitudes)), 'R1c Sin cotización: lista $400 → $800 + $128 = $928');
 select pruebas.rechazo($$update public.solicitud_items set precio_unitario = 300 where id = (select max(id) from public.solicitud_items)$$, 'R1d Editar precio de renglón en solicitud');
-select pruebas.rechazo($$insert into public.solicitudes (tipo, cliente_id) values ('factura', 3)$$, 'RFC Factura a cliente de contado sin RFC');
-insert into public.solicitudes (tipo, cliente_id) values ('remision', 3);
+select pruebas.rechazo($$select public.crear_solicitud('factura', 'venta_directa', 3, null, '[{"codigo":620,"cantidad":1}]', 'PUE', 'G03', '01 Efectivo', false, false, 0)$$, 'RFC Factura a cliente de contado sin RFC');
+select (public.crear_solicitud('remision', 'venta_directa', 3, null, '[{"codigo":620,"cantidad":1}]', null, null, '01 Efectivo', false, false, 0)).folio \g /dev/null
 select pruebas.ok((select count(*) from public.solicitudes where cliente_id = 3 and tipo = 'remision') > 0, 'RFC Cliente sin RFC sí compra con remisión');
 reset role;
 
@@ -31,13 +28,13 @@ insert into public.solicitud_items (solicitud_id, producto_codigo, cantidad) sel
 insert into public.creditos (solicitud_id) select max(id) from public.solicitudes;
 select monto_financiado, nivel, plazo_dias, saldo_abierto_al_solicitar, requiere_autorizacion_especial from public.creditos;
 set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',false) \g /dev/null
-select pruebas.rechazo($$update public.creditos set autorizacion_especial_motivo = 'cliente bueno'$$, 'R3 gerente_comercial da autorización especial');
-select pruebas.rechazo($$update public.creditos set estado = 'aceptado'$$, 'R3 gerente_comercial decide crédito');
-select pruebas.rechazo($$insert into public.cobranza_restructuras (cuenta_id, plazo_anterior, plazo_nuevo, motivo) values (1, 30, 90, 'x')$$, 'RE gerente_comercial restructura plazo');
+select pruebas.rechazo($$select public.autorizar_especial((select max(id) from public.creditos), 'cliente bueno')$$, 'R3 gerente_comercial da autorización especial');
+select pruebas.rechazo($$select public.decidir_credito((select max(id) from public.creditos), 'aceptado', null, null)$$, 'R3 gerente_comercial decide crédito');
+select pruebas.rechazo($$select public.restructurar_plazo(1, 90, 'x')$$, 'RE gerente_comercial restructura plazo');
 reset role;
 set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000c1',false) \g /dev/null
-select pruebas.rechazo($$update public.creditos set estado = 'aceptado'$$, 'R3 Cobranza acepta SIN autorización especial');
-update public.creditos set autorizacion_especial_motivo = 'Prueba: cliente con historial de pago puntual';
+select pruebas.rechazo($$select public.decidir_credito((select max(id) from public.creditos), 'aceptado', null, null)$$, 'R3 Cobranza acepta SIN autorización especial');
+select public.autorizar_especial((select max(id) from public.creditos), 'Prueba: cliente con historial de pago puntual') \g /dev/null
 reset role;
 select accion, rol, motivo, datos from public.bitacora where accion = 'autorizacion_especial';
 

@@ -78,7 +78,7 @@ set role authenticated; select pruebas.como('gerente') \g /dev/null
 select pruebas.rechazo($$select public.autorizar_solicitud((select max(id) from public.solicitudes))$$, 'CR1 Autorizar con crédito aún en revisión');
 reset role;
 set role authenticated; select pruebas.como('cobranza') \g /dev/null
-update public.creditos set estado = 'aceptado', notas_para_vendedor = 'Aceptado' where solicitud_id = (select max(id) from public.solicitudes);
+select public.decidir_credito((select id from public.creditos where solicitud_id = (select max(id) from public.solicitudes)), 'aceptado', null, 'Aceptado') \g /dev/null
 reset role;
 set role authenticated; select pruebas.como('gerente') \g /dev/null
 select (public.autorizar_solicitud((select max(id) from public.solicitudes))).estado;
@@ -125,7 +125,7 @@ select s.folio, s.total, s.monto_financiado, c.nivel from public.crear_solicitud
   'PPD','G03','99 Por definir', true, false, 0, date '2026-12-16', 'Laparoscopía') s join public.creditos c on c.solicitud_id = s.id;
 reset role;
 set role authenticated; select pruebas.como('cobranza') \g /dev/null
-update public.creditos set estado = 'aceptado' where solicitud_id = (select max(id) from public.solicitudes);
+select public.decidir_credito((select id from public.creditos where solicitud_id = (select max(id) from public.solicitudes)), 'aceptado', null, null) \g /dev/null
 reset role;
 set role authenticated; select pruebas.como('director') \g /dev/null
 select (public.autorizar_solicitud((select max(id) from public.solicitudes))).estado \g /dev/null
@@ -151,11 +151,15 @@ set role authenticated; select pruebas.como('gerente') \g /dev/null
 select pruebas.rechazo($$select public.generar_a8((select max(id) from public.solicitudes))$$, 'P8 A8 con consumo ($19,140) arriba de lo autorizado ($17,400)');
 reset role;
 set role authenticated; select pruebas.como('cobranza') \g /dev/null
-insert into public.reutilizaciones (solicitud_id, monto_autorizado_previo, monto_consumo, motivo)
-  values ((select max(id) from public.solicitudes), 17400, 19140, 'Prueba: el médico usó una pieza más, autorizado');
+select r.monto_autorizado_previo, r.monto_consumo from public.reutilizar((select max(id) from public.solicitudes), 'Prueba: el médico usó una pieza más, autorizado') r;
 select d.folio, d.total from public.generar_a8((select max(id) from public.solicitudes)) d;
 select folio, total, saldo, estado, provisional, fecha_inicio from public.v_cobranza_cuentas where solicitud_id = (select max(id) from public.solicitudes);
 select pruebas.ok((select total = 19140 and not provisional and saldo = 19140 from public.v_cobranza_cuentas where solicitud_id = (select max(id) from public.solicitudes)), 'P9 Tras «Re-utilizar», la A8 sale por 11 × $1,500 + IVA = $19,140 y la cuenta deja de ser provisional');
+reset role;
+set role authenticated; select pruebas.como('cobranza') \g /dev/null
+select pruebas.rechazo($$select public.capturar_contpaqi((select max(id) from public.documentos_venta), 'A-1234', '6F9619FF-8B86-D011-B42D-00C04FC964FF')$$, 'K0 Cobranza captura CONTPAQi (solo dirección y gerente_comercial)');
+reset role;
+set role authenticated; select pruebas.como('gerente') \g /dev/null
 select pruebas.rechazo($$select public.capturar_contpaqi((select max(id) from public.documentos_venta), 'A-1234', 'no-es-uuid')$$, 'K1 UUID CONTPAQi inválido');
 select d.folio, d.contpaqi_folio, d.contpaqi_uuid from public.capturar_contpaqi((select max(id) from public.documentos_venta), 'A-1234', '6F9619FF-8B86-D011-B42D-00C04FC964FF') d;
 reset role;

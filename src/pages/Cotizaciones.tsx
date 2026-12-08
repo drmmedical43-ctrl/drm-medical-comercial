@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { supabase, mensajeError } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { cargarClientes, cargarPerfiles, cargarProductos, q, useCarga } from '../lib/datos';
@@ -59,6 +60,7 @@ export default function Cotizaciones() {
 
 function EditorCotizacion({ id, onSalir }: { id: number | null; onSalir: () => void }) {
   const { perfil } = useAuth();
+  const nav = useNavigate();
   const [clienteId, setClienteId] = useState<number | null>(null);
   const [conIva, setConIva] = useState(true);
   const [estado, setEstado] = useState<EstadoCot | ''>('');
@@ -151,7 +153,10 @@ function EditorCotizacion({ id, onSalir }: { id: number | null; onSalir: () => v
         </div>
       )}
       {guardada?.estado === 'confirmada' && (
-        <div className="tarjeta"><p className="muted" style={{ margin: 0 }}>«Generar solicitud» (con precio heredado y congelado) llega en la Fase 3. El documento formal y compartir en PNG, WhatsApp y correo llegan en la Fase 7.</p></div>
+        <div className="tarjeta fila entre">
+          <p className="muted" style={{ margin: 0 }}>La solicitud hereda los precios de esta cotización (con su descuento) y los congela. Documento formal y compartir en PNG: Fase 7.</p>
+          {guardada.vendedor_id === perfil?.id && <button className="btn marino" onClick={() => nav(`/solicitudes?cotizacion=${guardada.id}`)}>Generar solicitud →</button>}
+        </div>
       )}
     </div>
   );

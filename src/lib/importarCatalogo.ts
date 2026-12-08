@@ -99,9 +99,12 @@ export function compararCatalogo(
   costos: Map<number, number> | null,
 ): Comparacion[] {
   const mapa = new Map(actuales.map((p) => [p.codigo, p]));
-  return filas.map((f) => {
+  return filas.map((fila) => {
+    let f = fila;
     const a = mapa.get(f.codigo);
     if (!a) return { ...f, estado: 'nuevo', precio_anterior: null, cambios: [] };
+    // Excel en $0 y la app ya tiene precio: se conserva el de la app (igual que importar_productos)
+    if (f.precio_lista === 0 && Number(a.precio_lista) > 0) f = { ...f, precio_lista: Number(a.precio_lista) };
     const cambios: string[] = [];
     if (a.nombre !== f.nombre) cambios.push('nombre');
     if (Number(a.precio_lista) !== f.precio_lista) cambios.push('precio');

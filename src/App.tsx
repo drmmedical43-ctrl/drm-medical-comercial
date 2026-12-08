@@ -8,9 +8,14 @@ import Catalogo from './pages/Catalogo';
 import Cotizaciones from './pages/Cotizaciones';
 import Usuarios from './pages/Usuarios';
 import Pendiente from './pages/Pendiente';
+import Solicitudes, { Procedimientos } from './pages/Solicitudes';
+import Facturas from './pages/Facturas';
+import Almacen from './pages/Almacen';
+import Envios from './pages/Envios';
 
 const PAGINAS: Record<string, JSX.Element> = {
   '/clientes': <Clientes />, '/catalogo': <Catalogo />, '/cotizaciones': <Cotizaciones />, '/usuarios': <Usuarios />,
+  '/solicitudes': <Solicitudes />, '/procedimientos': <Procedimientos />, '/facturas': <Facturas />, '/almacen': <Almacen />, '/envios': <Envios />,
 };
 
 export default function App() {

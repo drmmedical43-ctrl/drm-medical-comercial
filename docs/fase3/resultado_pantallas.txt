@@ -1,0 +1,14 @@
+PASA   R1 en pantalla: la solicitud indica precio heredado y congelado
+PASA   R1 en pantalla: precio y cantidad de la cotización no se editan
+PASA   R1 en pantalla: 2 × $360 + IVA = $835.20
+PASA   R1: la app manda solo código, cantidad y renglón de cotización; nunca el precio
+PASA   R2 en pantalla: Financiado $26,800.00 → nivel B, 60 días
+PASA   R2: el anticipo se captura en la solicitud y se manda con ella
+PASA   Cliente sin RFC: factura deshabilitada, solo remisión de contado
+PASA   Vendedor: no puede marcar entregado
+PASA   Entrega abre en Envíos
+PASA   Entrega: sube la foto a evidencias/envios/9/1796771625744.jpg y la base la verifica al marcar
+PASA   Almacén abre en Almacén
+PASA   Cirugía: consumo 2 + devuelto bueno 1 enviado a la base
+
+PASA: 12  FALLA: 0

@@ -7,9 +7,9 @@
 ----------------------------------------------------------------------
  PASA   I2 Importar sin motivo → rechazado: El motivo es obligatorio.
 
-                                                                                                               resultado                                                                                                                
-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
- {"nuevos": 177, "sin_cambio": 0, "actualizados": 0, "sin_precio_inactivos": [{"codigo": 621, "nombre": "PAQUETE (Grapadora Lineal + 3 Cartuchos Azules + Blake 19 fr)"}, {"codigo": 1000, "nombre": "Cateter Multiproposito 8.5 fr"}]}
+                                                                                                                               resultado                                                                                                                               
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ {"nuevos": 177, "sin_cambio": 0, "actualizados": 0, "sin_precio_inactivos": [{"codigo": 621, "nombre": "PAQUETE (Grapadora Lineal + 3 Cartuchos Azules + Blake 19 fr)"}, {"codigo": 1000, "nombre": "Cateter Multiproposito 8.5 fr"}], "precios_app_conservados": []}
 
                                    ok                                   
 ------------------------------------------------------------------------

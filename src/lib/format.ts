@@ -15,3 +15,13 @@ export const DOC_TXT: Record<string, string> = {
   ine_frente: 'INE (frente)', ine_reverso: 'INE (reverso)', constancia_fiscal: 'Constancia de situación fiscal',
   comprobante_domicilio: 'Comprobante de domicilio', acta_constitutiva: 'Acta constitutiva', tipo_persona: 'Tipo de persona (PF/PM)',
 };
+export const fechaHora = (iso: string | null | undefined) =>
+  iso ? new Date(iso).toLocaleString('es-MX', { timeZone: ZONA, day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+export const ESTADO_SOL: Record<string, string> = {
+  pendiente: 'Pendiente', autorizada: 'Autorizada', surtida: 'Surtida', entregada: 'Entregada',
+  consumo_registrado: 'Consumo registrado', cerrada: 'Cerrada', cancelada: 'Cancelada',
+};
+export const ESTADO_CRED: Record<string, string> = {
+  en_revision: 'Crédito en revisión', aceptado: 'Crédito aceptado', no_aceptado: 'Crédito no aceptado', aceptado_monto_menor: 'Aceptado por monto menor',
+};
+export const FLUJO_TXT: Record<string, string> = { venta_directa: 'Venta directa', cirugia_programada: 'Cirugía programada' };

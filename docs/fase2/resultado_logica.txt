@@ -4,6 +4,7 @@
  ✓ src/lib/importarCatalogo.test.ts > Importación del Excel real de DRM > código 176 = $59.28 y código 620 = $400
  ✓ src/lib/importarCatalogo.test.ts > Importación del Excel real de DRM > avisa los artículos con precio $0 (621 y 1000)
  ✓ src/lib/importarCatalogo.test.ts > Importación del Excel real de DRM > la vista previa marca nuevos / cambios contra el catálogo actual
+ ✓ src/lib/importarCatalogo.test.ts > Importación del Excel real de DRM > si la app ya tiene precio para el 621 y el Excel trae $0, se conserva el de la app
  ✓ src/lib/importarCatalogo.test.ts > Lectura del catálogo (reglas) > ignora las hojas de ejemplo (SOL. FACTURA con $1,300)
  ✓ src/lib/importarCatalogo.test.ts > Lectura del catálogo (reglas) > bloquea si el precio no coincide entre Datos y ARTICULOS
  ✓ src/lib/importarCatalogo.test.ts > Lectura del catálogo (reglas) > exige ambas hojas
@@ -13,4 +14,4 @@
  ✓ src/lib/importarCatalogo.test.ts > Cliente y RFC (regla 2026-12-08) > cliente de contado sin RFC ni dirección fiscal es válido
  ✓ src/lib/importarCatalogo.test.ts > Cliente y RFC (regla 2026-12-08) > si captura RFC, debe ser válido
  ✓ src/lib/importarCatalogo.test.ts > Cliente y RFC (regla 2026-12-08) > RFC válido de PF
-      Tests  15 passed (15)
+      Tests  16 passed (16)

@@ -1,0 +1,173 @@
+import { useState } from 'react';
+import { supabase, mensajeError } from '../lib/supabase';
+import { useAuth } from '../lib/auth';
+import { q, useCarga } from '../lib/datos';
+import { ESTADO_CRED, ESTADO_SOL, FLUJO_TXT, fecha, fechaHora, pesos } from '../lib/format';
+import { esDireccion } from '../lib/permisos';
+import type { Cliente, Credito, DocumentoVenta, Envio, Solicitud, SolicitudItem } from '../lib/types';
+import Modal from './Modal';
+
+/** Detalle de una solicitud con las acciones que la base permite a cada puesto. */
+export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerrar: (cambio: boolean) => void }) {
+  const { perfil } = useAuth();
+  const rol = perfil?.rol;
+  const dir = esDireccion(rol);
+  const almacen = rol === 'almacen' || dir;
+  const [msg, setMsg] = useState(''); const [error, setError] = useState('');
+  const [cambio, setCambio] = useState(false);
+  const [trabajando, setTrabajando] = useState(false);
+  const [cant, setCant] = useState<Record<number, { surtir?: number; consumida?: number; buen?: number; danada?: number }>>({});
+  const [motivo, setMotivo] = useState('');
+
+  const { datos, recargar } = useCarga(async () => {
+    const s = await q<Solicitud>(supabase.from('solicitudes').select('*').eq('id', id).single());
+    const [items, cliente, credito, docs, envio] = await Promise.all([
+      q<SolicitudItem[]>(supabase.from('solicitud_items').select('*').eq('solicitud_id', id).order('id')),
+      q<Cliente>(supabase.from('clientes').select('*').eq('id', s.cliente_id).single()),
+      q<Credito | null>(supabase.from('creditos').select('*').eq('solicitud_id', id).maybeSingle()),
+      q<DocumentoVenta[]>(supabase.from('documentos_venta').select('*').eq('solicitud_id', id)),
+      q<Envio | null>(supabase.from('envios').select('*').eq('solicitud_id', id).maybeSingle()),
+    ]);
+    return { s, items, cliente, credito, docs, envio };
+  }, [id]);
+
+  if (!datos) return <Modal titulo="Solicitud" onCerrar={() => onCerrar(cambio)}><div className="cargando">Cargando…</div></Modal>;
+  const { s, items, cliente, credito, docs, envio } = datos;
+  const cirugia = s.flujo === 'cirugia_programada';
+
+  async function accion(nombre: string, args: Record<string, unknown>, ok: string) {
+    setError(''); setMsg(''); setTrabajando(true);
+    const { error: e } = await supabase.rpc(nombre, args);
+    setTrabajando(false);
+    if (e) { setError(mensajeError(e)); return; }
+    setMsg(ok); setCambio(true); setMotivo(''); recargar();
+  }
+  async function verFoto(path: string) {
+    const { data, error: e } = await supabase.storage.from('evidencias').createSignedUrl(path, 60);
+    if (e || !data) { setError(mensajeError(e)); return; }
+    window.open(data.signedUrl, '_blank', 'noopener');
+  }
+  const num = (i: number, k: 'surtir' | 'consumida' | 'buen' | 'danada', def: number) => cant[i]?.[k] ?? def;
+  const setNum = (i: number, k: 'surtir' | 'consumida' | 'buen' | 'danada', v: string) => setCant({ ...cant, [i]: { ...cant[i], [k]: Math.max(0, parseInt(v) || 0) } });
+
+  return (
+    <Modal titulo={`${s.folio} · ${FLUJO_TXT[s.flujo]}`} onCerrar={() => onCerrar(cambio)} ancho>
+      <div className="fila" style={{ marginBottom: 8 }}>
+        <span className={`etiqueta ${s.tipo}`}>{s.tipo === 'factura' ? 'Factura' : 'Remisión'}</span>
+        <span className={`etiqueta ${s.estado}`}>{ESTADO_SOL[s.estado]}</span>
+        {credito && <span className={`etiqueta ${credito.estado === 'aceptado' ? 'ok' : credito.estado === 'no_aceptado' ? 'cancelada' : 'en_espera'}`}>{ESTADO_CRED[credito.estado]} · nivel {credito.nivel}, {credito.plazo_dias} días</span>}
+        {credito?.requiere_autorizacion_especial && <span className="etiqueta vencida">Requiere autorización especial</span>}
+        {s.con_credito && !credito && <span className="etiqueta">Financiado ≤ $10,000: contado, sin crédito</span>}
+      </div>
+      <div className="rejilla-2">
+        <div><div className="muted">Cliente</div><b>{cliente.nombre}</b><div className="muted">{cliente.rfc ?? 'Sin RFC'} · {cliente.telefono}</div><div className="muted">{cliente.direccion}</div></div>
+        <div><div className="muted">Pago</div>{s.metodo_pago ?? '—'} · {s.forma_pago ?? '—'}{s.uso_cfdi && <div className="muted">CFDI: {s.uso_cfdi}</div>}
+          {s.con_credito && <div className="muted">Anticipo {pesos(s.anticipo)} · Financiado <b>{pesos(s.monto_financiado)}</b></div>}</div>
+        {cirugia && <div><div className="muted">Procedimiento</div><b>{fecha(s.fecha_procedimiento)}</b><div className="muted">{s.notas_procedimiento}</div></div>}
+        {credito?.notas_para_vendedor && <div><div className="muted">Nota de crédito</div>{credito.notas_para_vendedor}</div>}
+      </div>
+
+      <div className="tabla-caja" style={{ marginTop: 12 }}>
+        <table className="tabla">
+          <thead><tr><th>Código</th><th>Producto</th><th className="num">{cirugia ? 'Estimado' : 'Cant.'}</th><th className="num">Precio congelado</th><th className="num">Importe</th>
+            {cirugia && <><th className="num">Surtido</th><th className="num">Consumido</th><th className="num">Devuelto bueno</th><th className="num">Dañado</th></>}</tr></thead>
+          <tbody>
+            {items.map((i) => (
+              <tr key={i.id}>
+                <td><b>{i.producto_codigo}</b></td><td>{i.descripcion}</td><td className="num">{i.cantidad}</td>
+                <td className="num">{pesos(i.precio_unitario)}<div className="muted" style={{ fontSize: '.72rem' }}>{i.precio_origen === 'cotizacion' ? `de cotización · lista ${pesos(i.precio_lista_ref)} · −${Number(i.descuento_heredado_pct).toFixed(2)}%` : 'precio de lista'}</div></td>
+                <td className="num">{pesos(i.importe)}</td>
+                {cirugia && <>
+                  <td className="num">{s.estado === 'autorizada' && almacen
+                    ? <input type="number" min={0} className="caja" style={{ width: 70 }} aria-label={`Surtir ${i.producto_codigo}`} value={num(i.id, 'surtir', i.cantidad)} onChange={(e) => setNum(i.id, 'surtir', e.target.value)} />
+                    : i.cantidad_surtida}</td>
+                  {(['consumida', 'buen', 'danada'] as const).map((k) => (
+                    <td key={k} className="num">{s.estado === 'entregada' && almacen
+                      ? <input type="number" min={0} className="caja" style={{ width: 70 }} aria-label={`${k} ${i.producto_codigo}`} value={num(i.id, k, k === 'consumida' ? i.cantidad_surtida : 0)} onChange={(e) => setNum(i.id, k, e.target.value)} />
+                      : (k === 'consumida' ? i.cantidad_consumida ?? '—' : k === 'buen' ? i.devuelta_buen_estado : i.devuelta_danada)}</td>
+                  ))}
+                </>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="totales" style={{ marginTop: 8 }}>
+        <div><span>Subtotal{cirugia ? ' estimado' : ''}</span><span>{pesos(s.subtotal)}</span></div>
+        <div><span>IVA 16%</span><span>{s.tipo === 'factura' ? pesos(s.iva) : 'Sin IVA'}</span></div>
+        <div className="total"><span>Total{cirugia ? ' estimado' : ''}</span><span>{pesos(s.total)}</span></div>
+      </div>
+
+      {docs.length > 0 && <Documentos docs={docs} puedeCapturar={dir || rol === 'cobranza'} onCambio={() => { setCambio(true); recargar(); }} />}
+      {envio && (
+        <div className="tarjeta celeste" style={{ marginTop: 12 }}>
+          <b>Envío</b> · <span className={`etiqueta ${envio.estado}`}>{envio.estado === 'entregado' ? 'Entregado' : 'En tránsito'}</span>{' '}
+          <span className="muted">Enviado {fechaHora(envio.enviado_en)}{envio.entregado_en && ` · entregado ${fechaHora(envio.entregado_en)}`}</span>
+          {envio.foto_path && <button className="btn texto chico" onClick={() => verFoto(envio.foto_path!)}>Ver foto de entrega</button>}
+        </div>
+      )}
+
+      {msg && <div className="exito">{msg}</div>}
+      {error && <div className="errores">{error}</div>}
+
+      <div className="fila" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
+        {(s.estado === 'pendiente' || (s.estado === 'autorizada' && dir)) && (dir || s.vendedor_id === perfil?.id) && (
+          <>
+            <input className="caja" style={{ maxWidth: 240 }} placeholder="Motivo de cancelación" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+            <button className="btn peligro" disabled={trabajando || !motivo.trim()} onClick={() => accion('cancelar_solicitud', { p_id: s.id, p_motivo: motivo }, 'Solicitud cancelada.')}>Cancelar solicitud</button>
+          </>
+        )}
+        {s.estado === 'pendiente' && dir && (
+          <button className="btn" disabled={trabajando} onClick={() => accion('autorizar_solicitud', { p_id: s.id }, cirugia ? 'Autorizada: lista para surtir. La factura saldrá con la A8.' : `Autorizada: ${s.tipo === 'factura' ? 'factura' : 'remisión'} ${s.folio} generada.`)}>Autorizar</button>
+        )}
+        {s.estado === 'autorizada' && almacen && (
+          <button className="btn" disabled={trabajando} onClick={() => accion('surtir_solicitud', { p_id: s.id, p_cantidades: cirugia ? items.map((i) => ({ solicitud_item_id: i.id, cantidad: num(i.id, 'surtir', i.cantidad) })) : null }, 'Surtida: salió de almacén y está en Envíos.')}>📦 Surtir</button>
+        )}
+        {s.estado === 'surtida' && almacen && envio?.estado === 'en_transito' && (
+          <>
+            <input className="caja" style={{ maxWidth: 240 }} placeholder="Motivo para regresar a sin surtir" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+            <button className="btn sec" disabled={trabajando || !motivo.trim()} onClick={() => accion('deshacer_surtido', { p_id: s.id, p_motivo: motivo }, 'Regresó a sin surtir; el stock se repuso.')}>Regresar a sin surtir</button>
+          </>
+        )}
+        {s.estado === 'entregada' && cirugia && almacen && (
+          <button className="btn" disabled={trabajando} onClick={() => accion('registrar_consumo', { p_id: s.id, p_renglones: items.map((i) => ({ solicitud_item_id: i.id, consumida: num(i.id, 'consumida', i.cantidad_surtida), buen_estado: num(i.id, 'buen', 0), danada: num(i.id, 'danada', 0) })) }, 'Consumo registrado; lo devuelto en buen estado ya reingresó al stock.')}>Registrar consumo y devolución</button>
+        )}
+        {s.estado === 'consumo_registrado' && (dir || rol === 'cobranza') && (
+          <button className="btn marino" disabled={trabajando} onClick={() => accion('generar_a8', { p_id: s.id }, 'Factura A8 generada solo por lo consumido.')}>Generar factura A8</button>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+function Documentos({ docs, puedeCapturar, onCambio }: { docs: DocumentoVenta[]; puedeCapturar: boolean; onCambio: () => void }) {
+  const [edit, setEdit] = useState<number | null>(null);
+  const [f, setF] = useState({ folio: '', uuid: '' });
+  const [error, setError] = useState('');
+  async function guardar(id: number) {
+    const { error: e } = await supabase.rpc('capturar_contpaqi', { p_documento: id, p_folio: f.folio, p_uuid: f.uuid });
+    if (e) { setError(mensajeError(e)); return; }
+    setEdit(null); setError(''); onCambio();
+  }
+  return (
+    <div className="tarjeta celeste" style={{ marginTop: 12 }}>
+      {docs.map((d) => (
+        <div key={d.id}>
+          <div className="fila entre">
+            <div><b>{d.es_a8 ? 'Factura A8' : d.tipo === 'factura' ? 'Factura' : 'Remisión'} {d.folio}</b> · {pesos(d.total)} {d.cancelado && <span className="etiqueta cancelada">cancelada</span>}
+              <div className="muted">CONTPAQi: {d.contpaqi_folio ?? 'folio pendiente'} · {d.contpaqi_uuid ?? 'UUID pendiente'}</div></div>
+            {puedeCapturar && edit !== d.id && <button className="btn sec chico" onClick={() => { setEdit(d.id); setF({ folio: d.contpaqi_folio ?? '', uuid: d.contpaqi_uuid ?? '' }); }}>Capturar CONTPAQi</button>}
+          </div>
+          {edit === d.id && (
+            <div className="fila" style={{ marginTop: 6 }}>
+              <input className="caja" style={{ maxWidth: 160 }} placeholder="Folio CONTPAQi" value={f.folio} onChange={(e) => setF({ ...f, folio: e.target.value })} />
+              <input className="caja" style={{ maxWidth: 340 }} placeholder="UUID (folio fiscal)" value={f.uuid} onChange={(e) => setF({ ...f, uuid: e.target.value })} />
+              <button className="btn chico" onClick={() => guardar(d.id)}>Guardar</button>
+            </div>
+          )}
+        </div>
+      ))}
+      {error && <div className="errores">{error}</div>}
+    </div>
+  );
+}

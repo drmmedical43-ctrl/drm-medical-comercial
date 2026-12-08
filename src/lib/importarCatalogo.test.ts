@@ -30,6 +30,10 @@ describe.skipIf(!EXCEL || !existsSync(EXCEL))('Importación del Excel real de DR
     expect(c.find((x) => x.codigo === 102)).toMatchObject({ estado: 'cambia', precio_anterior: 1300, cambios: ['precio'] });
     expect(c.filter((x) => x.estado === 'nuevo').length).toBe(176);
   });
+  it('si la app ya tiene precio para el 621 y el Excel trae $0, se conserva el de la app', () => {
+    const c = compararCatalogo(r.filas, [{ codigo: 621, nombre: p(621)!.nombre, precio_lista: 12500, descuento_distribuidores_pct: p(621)!.descuento_pct, venta_usd_ref: p(621)!.venta_usd_ref }], null);
+    expect(c.find((x) => x.codigo === 621)).toMatchObject({ estado: 'igual', precio_lista: 12500 });
+  });
 });
 
 describe('Lectura del catálogo (reglas)', () => {

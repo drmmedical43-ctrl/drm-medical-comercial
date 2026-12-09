@@ -5,10 +5,13 @@ import { menuPara } from '../lib/permisos';
 import { ROL_TXT, fechaHora } from '../lib/format';
 import { supabase, mensajeError } from '../lib/supabase';
 import { q, useCarga } from '../lib/datos';
+import CambiarContrasena from './CambiarContrasena';
 
 export default function Layout() {
-  const { perfil, salir } = useAuth();
+  const { perfil, salir, recuperando, terminarRecuperacion } = useAuth();
   const [abierto, setAbierto] = useState(false);
+  const [cambiarPass, setCambiarPass] = useState(false);
+  const [passMsg, setPassMsg] = useState('');
   const loc = useLocation();
   if (!perfil?.rol) return null;
   const menu = menuPara(perfil.rol);
@@ -28,6 +31,7 @@ export default function Layout() {
         <div className="pie">
           <div><b>{perfil.nombre || perfil.usuario}</b></div>
           <div style={{ opacity: .8 }}>{ROL_TXT[perfil.rol]}</div>
+          <button className="btn sec chico" onClick={() => setCambiarPass(true)}>Cambiar contraseña</button>
           <button className="btn sec chico" onClick={salir}>Cerrar sesión</button>
         </div>
       </aside>
@@ -41,7 +45,12 @@ export default function Layout() {
           <span className="titulo solo-escritorio" style={{ margin: 0 }}>{actual?.texto}</span>
           <div className="espacio" />
         </div>
-        <div className="pagina"><Avisos /><Outlet /></div>
+        <div className="pagina">{passMsg && <div className="exito">{passMsg}</div>}<Avisos /><Outlet /></div>
+        {(cambiarPass || recuperando) && <CambiarContrasena obligatorio={recuperando} titulo={recuperando ? 'Crea tu contraseña nueva' : 'Cambiar contraseña'}
+          onCerrar={(ok) => {
+            setCambiarPass(false);
+            if (ok) { terminarRecuperacion(); setPassMsg('Contraseña guardada. La próxima vez entra con tu correo y esta contraseña.'); if (window.location.hash) history.replaceState(null, '', window.location.pathname); }
+          }} />}
       </main>
     </div>
   );

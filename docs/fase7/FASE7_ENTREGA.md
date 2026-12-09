@@ -89,3 +89,23 @@ Cada caso del documento, con la prueba que lo cubre y su resultado. Todas las pr
 ## Pendientes que siguen marcados (no se inventaron pantallas)
 
 Lote, caducidad, FEFO, reserva de producto, compatibilidad y conciliación general.
+
+## Ajuste: alta de usuarios, contraseñas y clientes por vendedor (2026-12-09)
+
+**Alta desde la app.** Usuarios › «+ Nuevo usuario» (director y gerente_comercial; el gerente no puede dar puesto de director ni gerente).
+La cuenta la crea la Edge Function `crear-usuario` (la clave service_role solo vive en Supabase); después la app asigna nombre, puesto y
+activación con `admin_guardar_usuario` (bitácora con motivo). Se muestra la contraseña temporal para compartirla.
+
+**Contraseñas.** Menú › «Cambiar contraseña». En el inicio de sesión, «¿Olvidaste tu contraseña?» manda un enlace por correo;
+al abrirlo la app pide crear la contraseña nueva (también con enlaces de invitación).
+
+**Clientes.** La RLS `clientes_sel` ya limita al vendedor a sus clientes; director, gerente_comercial, cobranza, almacén y entrega ven todos.
+
+### Pasos en Supabase
+1. SQL Editor: correr `supabase/v12/19_usuarios_acceso.sql` (permite a la función leer perfiles; solo lectura).
+2. Edge Functions › Deploy a new function › Via editor: cambiar el nombre a exactamente `crear-usuario` **antes** de Deploy y pegar
+   `supabase/functions/crear-usuario/index.ts`. «Verify JWT» puede quedar encendido o apagado: la función revisa sesión y puesto.
+3. Authentication › URL Configuration: Site URL = dominio de Vercel y agregarlo en Redirect URLs (para el enlace de «Olvidé mi contraseña»).
+4. Vercel redepliega solo al subir a main.
+
+Pruebas: `e2e/usuarios.smoke.mjs` 17/17; fases 2–7 de pantallas siguen 140/140; vitest 29/29.

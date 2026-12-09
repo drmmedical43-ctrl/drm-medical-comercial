@@ -9,21 +9,25 @@ import Modal from '../components/Modal';
 const ROLES: Rol[] = ['vendedor', 'almacen', 'entrega', 'cobranza', 'gerente_comercial', 'director'];
 
 /**
- * Alta / baja de usuarios. La cuenta se crea en Supabase › Authentication › Add user (sin clave secreta en la app);
- * aquí se le asigna nombre y puesto y se activa. Todo queda en bitácora con motivo.
+ * Alta / baja de usuarios. «Nuevo usuario» crea la cuenta con la Edge Function crear-usuario (la clave secreta
+ * vive solo en Supabase) y luego asigna nombre y puesto con admin_guardar_usuario. Todo queda en bitácora con motivo.
  */
 export default function Usuarios() {
   const { perfil } = useAuth();
   const { datos, recargar } = useCarga(cargarPerfiles);
   const [editar, setEditar] = useState<Perfil | null>(null);
+  const [nuevo, setNuevo] = useState(false);
   const [msg, setMsg] = useState('');
   if (!datos) return <div className="cargando">Cargando usuarios…</div>;
   const pendientes = datos.filter((p) => !p.activo && !p.rol);
 
   return (
     <div>
-      <h1>Usuarios</h1>
-      <p className="muted">Para dar de alta: crea la cuenta en Supabase › Authentication › Add user (correo y contraseña). Aparece aquí como pendiente; asígnale puesto y actívala. Los usuarios no se borran: se dan de baja.</p>
+      <div className="fila" style={{ justifyContent: 'space-between' }}>
+        <h1>Usuarios</h1>
+        <button className="btn" onClick={() => setNuevo(true)}>+ Nuevo usuario</button>
+      </div>
+      <p className="muted">Da de alta con «Nuevo usuario»: correo, puesto y una contraseña temporal que le compartes; la persona la cambia al entrar (menú › Cambiar contraseña). Los usuarios no se borran: se dan de baja.</p>
       {msg && <div className="exito">{msg}</div>}
       {pendientes.length > 0 && <div className="aviso">{pendientes.length} usuario(s) pendientes de activar.</div>}
       <div className="tarjeta tabla-caja">
@@ -40,6 +44,7 @@ export default function Usuarios() {
           </tbody>
         </table>
       </div>
+      {nuevo && <NuevoUsuario esDirector={perfil?.rol === 'director'} onCerrar={(m) => { setNuevo(false); if (m) { setMsg(m); recargar(); } }} />}
       {editar && <EditarUsuario p={editar} esDirector={perfil?.rol === 'director'} onCerrar={(m) => { setEditar(null); if (m) { setMsg(m); recargar(); } }} />}
     </div>
   );
@@ -69,6 +74,81 @@ function EditarUsuario({ p, esDirector, onCerrar }: { p: Perfil; esDirector: boo
       </div>
       {error && <div className="errores">{error}</div>}
       <div className="fila" style={{ justifyContent: 'flex-end', marginTop: 12 }}><button className="btn sec" onClick={() => onCerrar()}>Cancelar</button><button className="btn" onClick={guardar} disabled={!motivo.trim()}>Guardar</button></div>
+    </Modal>
+  );
+}
+
+function generarPassword() {
+  const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  const r = new Uint32Array(10);
+  crypto.getRandomValues(r);
+  return Array.from(r, (n) => letras[n % letras.length]).join('');
+}
+
+async function errorFuncion(e: unknown): Promise<string> {
+  const ctx = (e as { context?: Response }).context;
+  if (ctx && typeof ctx.json === 'function') {
+    try { const j = await ctx.json(); if (j?.error) return j.error; } catch { /* sin cuerpo */ }
+  }
+  const m = (e as Error).message ?? String(e);
+  if (/Failed to send|not found|404/i.test(m)) return 'No se pudo llamar la función crear-usuario. ¿Ya está publicada en Supabase?';
+  return m;
+}
+
+function NuevoUsuario({ esDirector, onCerrar }: { esDirector: boolean; onCerrar: (m?: string) => void }) {
+  const [nombre, setNombre] = useState('');
+  const [correo, setCorreo] = useState('');
+  const [rol, setRol] = useState<Rol | ''>('');
+  const [password, setPassword] = useState(generarPassword);
+  const [motivo, setMotivo] = useState('');
+  const [error, setError] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  const [listo, setListo] = useState<{ correo: string; password: string } | null>(null);
+  const roles = esDirector ? ROLES : ROLES.filter((r) => r !== 'director' && r !== 'gerente_comercial');
+
+  async function guardar() {
+    setError('');
+    if (!nombre.trim()) { setError('Escribe el nombre.'); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim())) { setError('Correo inválido.'); return; }
+    if (!rol) { setError('Elige el puesto.'); return; }
+    if (password.length < 8) { setError('La contraseña temporal debe tener al menos 8 caracteres.'); return; }
+    setGuardando(true);
+    const { data, error: ef } = await supabase.functions.invoke('crear-usuario', { body: { correo: correo.trim(), password, nombre: nombre.trim() } });
+    if (ef || !data?.id) { setError(ef ? await errorFuncion(ef) : (data?.error ?? 'No se pudo crear la cuenta.')); setGuardando(false); return; }
+    const { error: e } = await supabase.rpc('admin_guardar_usuario', { p_id: data.id, p_nombre: nombre.trim(), p_rol: rol, p_activo: true, p_motivo: motivo });
+    setGuardando(false);
+    if (e) { setError(`La cuenta se creó, pero falta asignar el puesto: ${mensajeError(e)}. Búscala en la lista como pendiente y edítala.`); return; }
+    setListo({ correo: data.correo ?? correo.trim(), password });
+  }
+
+  if (listo) {
+    return (
+      <Modal titulo="Usuario creado" onCerrar={() => onCerrar(`Usuario ${listo.correo} creado.`)}>
+        <p>Comparte estos datos con la persona. Al entrar, que cambie su contraseña en el menú › «Cambiar contraseña».</p>
+        <div className="tarjeta"><div>Correo: <b>{listo.correo}</b></div><div>Contraseña temporal: <b style={{ fontFamily: "monospace" }}>{listo.password}</b></div></div>
+        <div className="fila" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
+          <button className="btn sec" onClick={() => navigator.clipboard?.writeText(`Correo: ${listo.correo}\nContraseña temporal: ${listo.password}\nEntra en ${window.location.origin}`)}>Copiar</button>
+          <button className="btn" onClick={() => onCerrar(`Usuario ${listo.correo} creado.`)}>Listo</button>
+        </div>
+      </Modal>
+    );
+  }
+
+  return (
+    <Modal titulo="Nuevo usuario" onCerrar={() => onCerrar()}>
+      <div className="rejilla-2">
+        <div className="campo"><label htmlFor="nu-nombre">Nombre *</label><input id="nu-nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} /></div>
+        <div className="campo"><label htmlFor="nu-correo">Correo *</label><input id="nu-correo" type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} /></div>
+        <div className="campo"><label htmlFor="nu-rol">Puesto *</label>
+          <select id="nu-rol" value={rol} onChange={(e) => setRol(e.target.value as Rol)}><option value="">—</option>{roles.map((r) => <option key={r} value={r}>{ROL_TXT[r]}</option>)}</select>
+        </div>
+        <div className="campo"><label htmlFor="nu-pass">Contraseña temporal *</label>
+          <div className="fila" style={{ gap: 6 }}><input id="nu-pass" value={password} onChange={(e) => setPassword(e.target.value)} /><button type="button" className="btn texto chico" onClick={() => setPassword(generarPassword())}>Generar</button></div>
+        </div>
+        <div className="campo" style={{ gridColumn: '1 / -1' }}><label htmlFor="nu-motivo">Motivo (bitácora) *</label><input id="nu-motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej. ingreso de nuevo vendedor" /></div>
+      </div>
+      {error && <div className="errores">{error}</div>}
+      <div className="fila" style={{ justifyContent: 'flex-end', marginTop: 12 }}><button className="btn sec" onClick={() => onCerrar()}>Cancelar</button><button className="btn" onClick={guardar} disabled={!motivo.trim() || guardando}>{guardando ? 'Creando…' : 'Crear usuario'}</button></div>
     </Modal>
   );
 }

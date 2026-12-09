@@ -6,6 +6,7 @@ import type { Perfil } from './types';
 interface Ctx {
   sesion: Session | null; perfil: Perfil | null; cargando: boolean; aviso: string;
   entrar: (correo: string, password: string) => Promise<void>; salir: () => Promise<void>;
+  recuperar: (correo: string) => Promise<void>; recuperando: boolean; terminarRecuperacion: () => void;
 }
 const AuthCtx = createContext<Ctx>(null as unknown as Ctx);
 
@@ -14,6 +15,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [perfil, setPerfil] = useState<Perfil | null>(null);
   const [cargando, setCargando] = useState(true);
   const [aviso, setAviso] = useState('');
+  // Entró con el enlace de «Olvidé mi contraseña»: debe crear su contraseña nueva
+  const [recuperando, setRecuperando] = useState(() => typeof window !== 'undefined' && /type=(recovery|invite)/.test(window.location.hash));
 
   async function cargarPerfil(s: Session | null) {
     setSesion(s);
@@ -28,7 +31,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => cargarPerfil(data.session));
-    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => { if (e === 'SIGNED_IN' || e === 'SIGNED_OUT') cargarPerfil(s); });
+    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
+      if (e === 'PASSWORD_RECOVERY') setRecuperando(true);
+      if (e === 'SIGNED_IN' || e === 'SIGNED_OUT' || e === 'PASSWORD_RECOVERY') cargarPerfil(s);
+    });
     return () => sub.subscription.unsubscribe();
   }, []);
 
@@ -37,8 +43,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw new Error(mensajeError(error));
   };
   const salir = async () => { await supabase.auth.signOut(); };
+  const recuperar = async (correo: string) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(correo.trim().toLowerCase(), { redirectTo: window.location.origin + '/' });
+    if (error) throw new Error(mensajeError(error));
+  };
+  const terminarRecuperacion = () => setRecuperando(false);
 
-  return <AuthCtx.Provider value={{ sesion, perfil, cargando, aviso, entrar, salir }}>{children}</AuthCtx.Provider>;
+  return <AuthCtx.Provider value={{ sesion, perfil, cargando, aviso, entrar, salir, recuperar, recuperando, terminarRecuperacion }}>{children}</AuthCtx.Provider>;
 }
 
 export const useAuth = () => useContext(AuthCtx);

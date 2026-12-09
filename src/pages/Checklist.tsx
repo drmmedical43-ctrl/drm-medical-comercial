@@ -22,21 +22,21 @@ export const cargarMiChecklist = () => q<MarcaHoy[]>(supabase.rpc('mi_checklist_
 export default function Checklist() {
   const { perfil } = useAuth();
   const dir = esDireccion(perfil?.rol);
-  const [tab, setTab] = useState<'mia' | 'pendientes' | 'puntos'>('mia');
+  const [tab, setTab] = useState<'mia' | 'pendientes' | 'puntos' | 'mapa'>('mia');
   return (
     <div>
       <h1>Checklist del día</h1>
       <div className="muted" style={{ marginTop: -6, marginBottom: 10 }}>{fecha(hoyMx())} · {perfil?.rol && ROL_TXT[perfil.rol]}</div>
-      {dir && (
-        <div className="pestanas">
-          <button className={tab === 'mia' ? 'activo' : ''} onClick={() => setTab('mia')}>Mi checklist</button>
-          <button className={tab === 'pendientes' ? 'activo' : ''} onClick={() => setTab('pendientes')}>Pendientes por puesto</button>
-          <button className={tab === 'puntos' ? 'activo' : ''} onClick={() => setTab('puntos')}>Puntos de cada puesto</button>
-        </div>
-      )}
+      <div className="pestanas">
+        <button className={tab === 'mia' ? 'activo' : ''} onClick={() => setTab('mia')}>Mi checklist</button>
+        {dir && <button className={tab === 'pendientes' ? 'activo' : ''} onClick={() => setTab('pendientes')}>Pendientes por puesto</button>}
+        {dir && <button className={tab === 'puntos' ? 'activo' : ''} onClick={() => setTab('puntos')}>Puntos de cada puesto</button>}
+        <button className={tab === 'mapa' ? 'activo' : ''} onClick={() => setTab('mapa')}>Cómo se conecta</button>
+      </div>
       {tab === 'mia' && <MiChecklist />}
       {dir && tab === 'pendientes' && <Pendientes />}
       {dir && tab === 'puntos' && <Puntos />}
+      {tab === 'mapa' && <Mapa />}
     </div>
   );
 }
@@ -65,7 +65,7 @@ function MiChecklist() {
               <div key={m.marca_id} className="fila entre check-punto">
                 <div style={{ flex: 1, minWidth: 200 }}>
                   <div>{m.texto} <span className={`etiqueta ${m.origen === 'auto' ? 'factura' : m.origen === 'personal' ? 'remision' : ''}`}>{ORIGEN[m.origen]}</span></div>
-                  {m.hecho !== null && <div className="muted">{m.hecho ? '✓ Hecho' : '✗ No hecho'} · {m.marcado_por} · {fechaHora(m.marcado_en)}</div>}
+                  {m.hecho !== null && <div className="muted">{m.hecho ? '✓ Hecho' : '✗ No hecho'} · {m.marcado_por ?? 'La app (ya no hay pendiente)'} · {fechaHora(m.marcado_en)}</div>}
                 </div>
                 <div className="segmentos" role="group" aria-label={m.texto}>
                   <button className={m.hecho === true ? 'activo' : ''} onClick={() => marcar(m, true)}>✓ Hecho</button>
@@ -175,6 +175,62 @@ function Puntos() {
             ))}
           </tbody>
         </table>
+      </div>
+    </div>
+  );
+}
+
+/** Organigrama de la cadena: lo que termina un puesto genera el punto automático del siguiente. */
+const CADENA: { titulo: string; pasos: { puesto: string; punto: string }[] }[] = [
+  { titulo: 'Venta', pasos: [
+    { puesto: 'Vendedora', punto: 'Dar seguimiento a cotizaciones en espera de 3 días o más' },
+    { puesto: 'Vendedora', punto: 'Generar el pedido de la cotización confirmada' },
+    { puesto: 'Cobranza', punto: 'Contado: aceptar el pedido al recibir el pago (1 semana o se cancela)' },
+    { puesto: 'Vendedora', punto: 'Recordar el pago al cliente cuando faltan 2 días o menos' },
+    { puesto: 'Cobranza', punto: 'Financiado: decidir el crédito en revisión' },
+    { puesto: 'Director', punto: 'Dar o negar la autorización especial (cliente con saldo abierto)' },
+    { puesto: 'Vendedora', punto: 'Atender respuestas de Cobranza y completar la papelería' },
+    { puesto: 'Director / Gerente', punto: 'Autorizar el financiado con crédito aceptado' },
+    { puesto: 'Almacén', punto: 'Surtir lo autorizado (el producto ya quedó apartado)' },
+    { puesto: 'Entrega', punto: 'Entregar con foto' },
+    { puesto: 'Almacén', punto: 'Cirugía: registrar consumo y devolución' },
+    { puesto: 'Cobranza', punto: 'Cirugía: generar la factura A8' },
+    { puesto: 'Director / Gerente', punto: 'Capturar en CONTPAQi la factura o remisión' },
+    { puesto: 'Cobranza', punto: 'Recordar cuentas por vencer, seguir vencidas y resolver saldos a favor' },
+  ] },
+  { titulo: 'Inventario', pasos: [
+    { puesto: 'Almacén', punto: 'Revisar productos en o bajo su mínimo (disponible = existencia − apartado)' },
+    { puesto: 'Director', punto: 'Revisar compra con almacén' },
+  ] },
+  { titulo: 'Renta de equipo', pasos: [
+    { puesto: 'Director', punto: 'Poner la tarifa fija del equipo' },
+    { puesto: 'Almacén / Entrega', punto: 'Preparar la salida (hoy o mañana)' },
+    { puesto: 'Almacén / Entrega', punto: 'Recibir y revisar el regreso' },
+    { puesto: 'Director / Gerente', punto: 'Revisar el equipo que regresó incompleto y liberarlo' },
+  ] },
+  { titulo: 'Equipo de ventas', pasos: [
+    { puesto: 'Gerente', punto: 'Poner la meta mensual a cada vendedora' },
+    { puesto: 'Vendedora', punto: 'Ventas bajas para la meta: buscar prospectos nuevos' },
+    { puesto: 'Director / Gerente', punto: 'Reasignar clientes de una vendedora dada de baja' },
+  ] },
+];
+
+function Mapa() {
+  return (
+    <div data-testid="mapa">
+      <p className="muted">Cada punto aparece solo en la checklist del puesto cuando el puesto anterior termina su parte, y se marca solo cuando ya no hay pendiente. Lo que tú marcas se respeta.</p>
+      <div className="rejilla-2">
+        {CADENA.map((c) => (
+          <div key={c.titulo} className="tarjeta">
+            <h2 style={{ marginTop: 0 }}>{c.titulo}</h2>
+            {c.pasos.map((p, i) => (
+              <div key={i}>
+                {i > 0 && <div className="muted" style={{ textAlign: 'center', lineHeight: 1 }}>↓</div>}
+                <div className="fila" style={{ gap: 8, flexWrap: 'nowrap' }}><span className="etiqueta en_espera" style={{ whiteSpace: 'nowrap' }}>{p.puesto}</span><span>{p.punto}</span></div>
+              </div>
+            ))}
+          </div>
+        ))}
       </div>
     </div>
   );

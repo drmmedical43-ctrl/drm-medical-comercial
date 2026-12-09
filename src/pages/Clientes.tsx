@@ -4,7 +4,7 @@ import { useAuth } from '../lib/auth';
 import { cargarClientes, cargarPerfiles, useCarga } from '../lib/datos';
 import { esDireccion } from '../lib/permisos';
 import { puedeFacturar } from '../lib/rfc';
-import type { Cliente } from '../lib/types';
+import type { Cliente, Perfil } from '../lib/types';
 import Modal from '../components/Modal';
 import ClienteForm from '../components/ClienteForm';
 import Expediente from '../components/Expediente';
@@ -44,6 +44,7 @@ export default function Clientes() {
     <div>
       <div className="fila entre"><h1>Clientes</h1>{puedeEditar && <button className="btn" onClick={() => setEditar('nuevo')}>+ Nuevo cliente</button>}</div>
       {msg && <div className="exito">{msg}</div>}
+      {dir && <ClientesDeBajas clientes={datos.clientes} perfiles={datos.perfiles} onListo={(m) => { setMsg(m); recargar(); }} />}
       {veProspectos && (
         <div className="segmentos" style={{ marginBottom: 8 }}>
           <button className={!verProspectos ? 'activo' : ''} onClick={() => setVerProspectos(false)}>Clientes ({datos.clientes.filter((c) => !c.prospecto).length})</button>
@@ -136,5 +137,38 @@ function EliminarCliente({ c, onCerrar }: { c: Cliente; onCerrar: (m?: string) =
         <button className="btn peligro" disabled={!motivo.trim() || trabajando} onClick={confirmar}>{trabajando ? 'Eliminando…' : 'Eliminar'}</button>
       </div>
     </Modal>
+  );
+}
+
+/** Vendedores dados de baja que aún tienen clientes: «Pasar todos sus clientes a…» (director y gerente). */
+function ClientesDeBajas({ clientes, perfiles, onListo }: { clientes: Cliente[]; perfiles: Perfil[]; onListo: (m: string) => void }) {
+  const bajas = perfiles.filter((p) => p.rol === 'vendedor' && !p.activo).map((p) => ({ p, n: clientes.filter((c) => c.vendedor_id === p.id).length })).filter((x) => x.n > 0);
+  const activos = perfiles.filter((p) => p.rol === 'vendedor' && p.activo);
+  const [a, setA] = useState<Record<string, string>>({});
+  const [motivo, setMotivo] = useState<Record<string, string>>({});
+  const [error, setError] = useState('');
+  if (!bajas.length) return null;
+  async function pasar(de: Perfil) {
+    setError('');
+    const { data, error: e } = await supabase.rpc('reasignar_clientes', { p_de: de.id, p_a: a[de.id], p_motivo: motivo[de.id] ?? '' });
+    if (e) { setError(mensajeError(e)); return; }
+    const destino = activos.find((x) => x.id === a[de.id]);
+    onListo(`${data} cliente(s) de ${de.nombre || de.usuario} pasaron a ${destino?.nombre || destino?.usuario}.`);
+  }
+  return (
+    <div className="aviso" data-testid="clientes-bajas">
+      {bajas.map(({ p, n }) => (
+        <div key={p.id} className="fila" style={{ marginBottom: 6 }}>
+          <span><b>{p.nombre || p.usuario}</b> (dado de baja) tiene <b>{n}</b> cliente(s).</span>
+          <select aria-label={`Pasar clientes de ${p.nombre || p.usuario} a`} value={a[p.id] ?? ''} onChange={(e) => setA({ ...a, [p.id]: e.target.value })}>
+            <option value="">Pasar todos sus clientes a…</option>
+            {activos.map((v) => <option key={v.id} value={v.id}>{v.nombre || v.usuario}</option>)}
+          </select>
+          <input className="caja" style={{ maxWidth: 220 }} aria-label={`Motivo ${p.nombre || p.usuario}`} placeholder="Motivo" value={motivo[p.id] ?? ''} onChange={(e) => setMotivo({ ...motivo, [p.id]: e.target.value })} />
+          <button className="btn chico" disabled={!a[p.id] || !(motivo[p.id] ?? '').trim()} onClick={() => pasar(p)}>Pasar</button>
+        </div>
+      ))}
+      {error && <div className="errores">{error}</div>}
+    </div>
   );
 }

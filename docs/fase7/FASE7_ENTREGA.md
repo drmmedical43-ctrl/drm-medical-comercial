@@ -132,3 +132,14 @@ Pruebas: `e2e/usuarios.smoke.mjs` 17/17; `15_casos_clientes_operacion.sql` 14/14
 
 Pasos: SQL Editor → correr `21_eliminar_cliente.sql` (si no se ha corrido) y `22_prospectos_pedidos_contado.sql`.
 Pruebas: base 16_casos_eliminar_cliente (10) y 17_casos_prospectos_contado (15); pantallas e2e/flujo.smoke.mjs (20).
+
+## Ajuste: cadena de checklists, reasignar clientes y producto apartado (script 23, 2026-12-09)
+
+- **Reasignar:** `reasignar_clientes(de, a, motivo)` (director/gerente) pasa todos los clientes y cotizaciones en espera de un vendedor
+  a otro activo; aviso en Clientes y punto en la checklist de director y gerente.
+- **Apartado:** `stock_disponible()`; lo autorizado sin surtir queda apartado; la existencia baja al surtir. Catálogo y Almacén muestran
+  Existencia / Apartado / Disponible; la alerta de mínimo usa lo disponible.
+- **Cadena de checklists:** puntos automáticos nuevos (generar pedido, recordar pago, aceptar pedido, autorización especial,
+  autorizar financiado, consumo, A8, CONTPAQi, cuentas por vencer, stock mínimo, reasignar). Se actualizan al abrir la checklist y se
+  marcan solos cuando ya no hay pendiente (lo que marcó la persona se respeta). Mapa «Cómo se conecta» en Checklist.
+Pruebas: 18_casos_cadena_stock (18), e2e/cadena.smoke.mjs (9).

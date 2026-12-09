@@ -24,7 +24,8 @@ export default function Catalogo() {
   const { datos, cargando, recargar } = useCarga(async () => {
     const productos = await cargarProductos(dir || puedeStock);
     const costos = dir ? await q<{ codigo: number; costo_unitario: number }[]>(supabase.from('producto_costos').select('codigo,costo_unitario')) : [];
-    return { productos, costos: new Map(costos.map((c) => [c.codigo, Number(c.costo_unitario)])) };
+    const disp = await q<{ codigo: number; apartado: number; disponible: number }[]>(supabase.rpc('stock_disponible')).catch(() => []);
+    return { productos, costos: new Map(costos.map((c) => [c.codigo, Number(c.costo_unitario)])), disp: new Map((disp ?? []).map((d) => [d.codigo, d])) };
   }, [dir, puedeStock]);
   const [busca, setBusca] = useState('');
   const [soloAlertas, setSoloAlertas] = useState(false);
@@ -38,11 +39,12 @@ export default function Catalogo() {
     const t = busca.trim().toLowerCase();
     return datos.productos.filter((p) =>
       (!t || String(p.codigo).startsWith(t) || t.split(/\s+/).every((w) => p.nombre.toLowerCase().includes(w))) &&
-      (!soloAlertas || (p.stock_minimo > 0 && p.stock <= p.stock_minimo)));
+      (!soloAlertas || (p.stock_minimo > 0 && (datos.disp.get(p.codigo)?.disponible ?? p.stock) <= p.stock_minimo)));
   }, [datos, busca, soloAlertas]);
 
   if (cargando || !datos) return <div className="cargando">Cargando catálogo…</div>;
-  const alertas = datos.productos.filter((p) => p.activo && p.stock_minimo > 0 && p.stock <= p.stock_minimo);
+  const disponible = (p: Producto) => datos.disp.get(p.codigo)?.disponible ?? p.stock;
+  const alertas = datos.productos.filter((p) => p.activo && p.stock_minimo > 0 && disponible(p) <= p.stock_minimo);
 
   async function leerArchivo(file: File) {
     setMsg('');
@@ -67,7 +69,7 @@ export default function Catalogo() {
       <TipoCambioAviso tc={tc} />
       {msg && <div className="exito">{msg}</div>}
       {puedeStock && alertas.length > 0 && (
-        <div className="alerta-caja roja"><b>⚠️ {alertas.length} producto(s) en o bajo el stock mínimo:</b> {alertas.slice(0, 8).map((a) => `${a.codigo} (${a.stock}/${a.stock_minimo})`).join(', ')}{alertas.length > 8 && '…'}</div>
+        <div className="alerta-caja roja"><b>⚠️ {alertas.length} producto(s) en o bajo el stock mínimo:</b> {alertas.slice(0, 8).map((a) => `${a.codigo} (${disponible(a)}/${a.stock_minimo})`).join(', ')}{alertas.length > 8 && '…'}</div>
       )}
       <div className="tarjeta fila">
         <input className="caja" style={{ flex: 2, minWidth: 200 }} placeholder="Buscar por código o nombre…" value={busca} onChange={(e) => setBusca(e.target.value)} />
@@ -77,16 +79,17 @@ export default function Catalogo() {
         <table className="tabla">
           <thead><tr>
             <th>Código</th><th>Producto</th><th className="num">Precio de lista</th><th className="num">USD ref.</th><th className="num">Desc. distrib.</th>
-            <th className="num">Stock</th><th className="num">Mín.</th>
+            <th className="num">Existencia</th><th className="num" title="Apartado por pedidos aceptados o autorizados, aún sin surtir">Apartado</th><th className="num">Disponible</th><th className="num">Mín.</th>
             {dir && <><th className="num">Costo</th><th className="num">Utilidad</th><th className="num">Util. %</th></>}
             {puedeStock && <th />}
           </tr></thead>
           <tbody>
-            {filas.length === 0 && <tr><td colSpan={11} className="muted">Sin artículos. {dir && 'Importa el Excel del catálogo.'}</td></tr>}
+            {filas.length === 0 && <tr><td colSpan={13} className="muted">Sin artículos. {dir && 'Importa el Excel del catálogo.'}</td></tr>}
             {filas.map((p) => {
               const costo = datos.costos.get(p.codigo);
               const util = costo != null ? Number(p.precio_lista) - costo : null;
-              const bajo = p.stock_minimo > 0 && p.stock <= p.stock_minimo;
+              const d = datos.disp.get(p.codigo);
+              const bajo = p.stock_minimo > 0 && disponible(p) <= p.stock_minimo;
               return (
                 <tr key={p.codigo} style={p.activo ? undefined : { opacity: .55 }}>
                   <td><b>{p.codigo}</b></td>
@@ -94,7 +97,9 @@ export default function Catalogo() {
                   <td className="num">{pesos(p.precio_lista)}</td>
                   <td className="num muted">{tc ? dolares(enDolares(Number(p.precio_lista), tc)) : '—'}</td>
                   <td className="num">{p.descuento_distribuidores_pct != null ? `${Number(p.descuento_distribuidores_pct)}%` : '—'}</td>
-                  <td className="num">{bajo ? <span className="etiqueta vencida">{p.stock}</span> : p.stock}</td>
+                  <td className="num">{p.stock}</td>
+                  <td className="num">{d?.apartado ? d.apartado : <span className="muted">0</span>}</td>
+                  <td className="num">{bajo ? <span className="etiqueta vencida">{disponible(p)}</span> : disponible(p)}</td>
                   <td className="num">{p.stock_minimo}</td>
                   {dir && <><td className="num">{costo != null ? pesos(costo) : '—'}</td><td className="num">{util != null ? pesos(util) : '—'}</td>
                     <td className="num">{util != null && Number(p.precio_lista) > 0 ? `${((util / Number(p.precio_lista)) * 100).toFixed(1)}%` : '—'}</td></>}

@@ -15,7 +15,7 @@ export default function Almacen() {
     const [sols, clientes, alertas] = await Promise.all([
       q<Solicitud[]>(supabase.from('solicitudes').select('*').in('estado', ['autorizada', 'surtida', 'entregada']).order('id')),
       cargarClientes(),
-      q<Pick<Producto, 'codigo' | 'nombre' | 'stock' | 'stock_minimo'>[]>(supabase.from('v_alertas_stock').select('*').order('codigo')),
+      q<(Pick<Producto, 'codigo' | 'nombre' | 'stock' | 'stock_minimo'> & { apartado?: number; disponible?: number })[]>(supabase.from('v_alertas_stock').select('*').order('codigo')),
     ]);
     return { sols, clientes, alertas };
   });
@@ -55,10 +55,10 @@ export default function Almacen() {
       ) : (
         <div className="tarjeta tabla-caja">
           <table className="tabla">
-            <thead><tr><th>Código</th><th>Producto</th><th className="num">Stock</th><th className="num">Mínimo</th></tr></thead>
+            <thead><tr><th>Código</th><th>Producto</th><th className="num">Existencia</th><th className="num">Apartado</th><th className="num">Disponible</th><th className="num">Mínimo</th></tr></thead>
             <tbody>
-              {datos.alertas.length === 0 && <tr><td colSpan={4} className="muted">Sin alertas.</td></tr>}
-              {datos.alertas.map((a) => <tr key={a.codigo}><td><b>{a.codigo}</b></td><td>{a.nombre}</td><td className="num"><span className="etiqueta vencida">{a.stock}</span></td><td className="num">{a.stock_minimo}</td></tr>)}
+              {datos.alertas.length === 0 && <tr><td colSpan={6} className="muted">Sin alertas.</td></tr>}
+              {datos.alertas.map((a) => <tr key={a.codigo}><td><b>{a.codigo}</b></td><td>{a.nombre}</td><td className="num">{a.stock}</td><td className="num">{a.apartado ?? 0}</td><td className="num"><span className="etiqueta vencida">{a.disponible ?? a.stock}</span></td><td className="num">{a.stock_minimo}</td></tr>)}
             </tbody>
           </table>
         </div>

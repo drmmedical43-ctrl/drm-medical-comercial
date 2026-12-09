@@ -160,23 +160,15 @@ Pruebas: 19_casos_importar_stock (13), e2e/stock.smoke.mjs (8), vitest importarS
 - Cantidades vacías con «1» de ejemplo; no se guarda un renglón en 0.
 - «Nota para cobranza» del vendedor en la solicitud (script `25_nota_vendedor.sql`, correr después del 24).
 
-## Ajuste: enviar cotización por correo con Resend (script 26)
+## Ajuste: enviar cotización por correo con Gmail (script 26)
 1. Correr `supabase/v12/26_envio_correo_cotizacion.sql` (después del 25).
-2. Secretos en Supabase › Edge Functions › Secrets:
-   - `RESEND_API_KEY` (la llave de Resend; nunca va en el código ni en la app).
-   - `RESEND_CORREO_PRUEBA`: el correo con el que te registraste en Resend. En modo prueba es el único destino permitido.
-   - Para producción (después): `RESEND_MODO=produccion` y `RESEND_REMITENTE="DRM Medical <cotizaciones@tudominio>"` con el dominio verificado en Resend.
-3. Publicar la función `enviar-cotizacion` (Via Editor: escribir el nombre antes de Deploy y pegar `enviar-cotizacion-un-archivo.ts`). Remitente de prueba: `onboarding@resend.dev`.
-4. En Cotizaciones aparece «✉ Enviar por correo» solo si el cliente tiene correo. Cada intento queda en bitácora (quién, a qué correo, fecha y hora, éxito o error) y se ve en la misma cotización.
+2. En la cuenta de Gmail que enviará: Verificación en 2 pasos y una «Contraseña de aplicación» (myaccount.google.com/apppasswords).
+3. Secretos en Supabase › Edge Functions › Secrets: `GMAIL_USUARIO` (la cuenta) y `GMAIL_APP_PASSWORD` (las 16 letras). Opcional `CORREO_NOMBRE`.
+4. Publicar la función `enviar-cotizacion` (Via Editor: escribir el nombre antes de Deploy y pegar `enviar-cotizacion-un-archivo.ts`).
+5. En Cotizaciones aparece «✉ Enviar por correo» solo si el cliente tiene correo. Cada intento queda en bitácora (quién, a qué correo, fecha y hora, éxito o error) y se ve en la misma cotización. Gmail permite unos 500 destinatarios al día. Usa el puerto 465 (Supabase bloquea 25 y 587).
 
 ## Ajuste: papelería al facturar, pago a 15 días y celular (script 27)
 - Factura para un cliente NUEVO (prospecto): pide la papelería según el tipo de persona (PF: INE frente y reverso, constancia fiscal, comprobante de domicilio; PM: además acta constitutiva). Se sube ahí mismo en la solicitud. Un cliente que ya está en la base usa lo de su expediente.
 - «Pago a 15 días (sin financiamiento)»: la vendedora lo marca al generar un pedido de contado; Cobranza (o el director) lo acepta en Flujo de trabajo › «Aceptar con pago a 15 días» sin recibir el pago. Pasa a almacén y se abre una cuenta a 15 días en Cobranza (corre desde la entrega). Queda en bitácora. Sin monto máximo.
 - El alta de cliente dice «Celular (WhatsApp) *» (ya era obligatorio, 10 dígitos).
 - Correr `27_papeleria_factura_pago15.sql` después del 26.
-
-### Enviar con Gmail (gratis, sin dominio)
-- En la cuenta de Gmail que enviará: activar Verificación en 2 pasos y crear una «Contraseña de aplicación» (myaccount.google.com/apppasswords).
-- Secretos en Supabase: `GMAIL_USUARIO` (la cuenta) y `GMAIL_APP_PASSWORD` (las 16 letras). Opcional `CORREO_NOMBRE`.
-- Con esos dos secretos la función envía por Gmail directo al cliente (puerto 465; Supabase bloquea 25 y 587). Límite de Gmail: unos 500 destinatarios al día.
-- Volver a publicar `enviar-cotizacion` con el archivo nuevo.

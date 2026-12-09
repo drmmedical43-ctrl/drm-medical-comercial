@@ -188,7 +188,7 @@ function EditorCotizacion({ id, onSalir }: { id: number | null; onSalir: () => v
 
 interface Envio { fecha: string; enviado_por: string; correo: string; resultado: 'exito' | 'error'; detalle: string | null }
 
-/** Envía la cotización al correo del cliente (Edge Function «enviar-cotizacion» con Resend) y muestra los envíos. */
+/** Envía la cotización al correo del cliente (Edge Function «enviar-cotizacion» con Gmail) y muestra los envíos. */
 function EnviarPorCorreo({ cot, correo, cliente, renglones }: { cot: Cotizacion; correo: string; cliente: string; renglones: Renglon[] }) {
   const [enviando, setEnviando] = useState(false);
   const [msg, setMsg] = useState(''); const [error, setError] = useState('');

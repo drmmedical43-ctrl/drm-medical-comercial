@@ -6,7 +6,6 @@ export interface CotizacionCorreo {
   con_iva?: boolean; subtotal?: number; iva?: number; total: number; productos: ProductoCorreo[];
 }
 
-export const REMITENTE_PRUEBA = 'DRM Medical <onboarding@resend.dev>';
 export const correoValido = (c: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c);
 export const normaliza = (c: unknown) => String(c ?? '').trim().toLowerCase();
 
@@ -26,14 +25,6 @@ export function revisarCoincidencia(app: Partial<CotizacionCorreo>, base: Cotiza
       return 'Las cantidades o precios no coinciden con la cotización guardada. Guarda los cambios de la cotización antes de enviarla.';
     }
   }
-  return null;
-}
-
-/** En modo prueba solo se envía al correo permitido. Regresa el error o null. */
-export function revisarModoPrueba(modo: string, destino: string, permitido: string): string | null {
-  if (modo === 'produccion') return null;
-  if (!permitido) return 'Modo prueba: falta el correo permitido (secreto RESEND_CORREO_PRUEBA).';
-  if (normaliza(destino) !== normaliza(permitido)) return `Modo prueba: solo se puede enviar a ${permitido}.`;
   return null;
 }
 
@@ -76,9 +67,3 @@ export function textoCotizacion(c: CotizacionCorreo): string {
   return `Hola, ${c.cliente}.\n\nLe compartimos su cotización ${c.folio}.\n\n${l}\n\nTotal MXN: ${pesos(c.total)}\n\nDRM Medical`;
 }
 
-/** Gmail si se pide o si están sus secretos; si no, Resend. */
-export function elegirProveedor(forzado: string | undefined, hayGmail: boolean): 'gmail' | 'resend' {
-  const f = String(forzado ?? '').trim().toLowerCase();
-  if (f === 'gmail' || f === 'resend') return f;
-  return hayGmail ? 'gmail' : 'resend';
-}

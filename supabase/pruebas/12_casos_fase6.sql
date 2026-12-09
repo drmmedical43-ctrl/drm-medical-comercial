@@ -105,8 +105,8 @@ select pruebas.rechazo($$insert into public.checklist_puntos (rol, texto) values
 reset role;
 set role authenticated; select pruebas.como('almacen') \g /dev/null
 select texto, hecho from public.mi_checklist_hoy();
-select pruebas.ok((select count(*) = 2 and bool_and(hecho is null) from public.mi_checklist_hoy()), 'CK2 Al abrir la app, Almacén ve su checklist de HOY ya generada (2 puntos sin marcar)');
-select pruebas.ok((select count(*) = 1 and min(fecha) = public.hoy_mx() from public.checklist_dia where rol = 'almacen'), 'CK3 La checklist es del día de hoy y solo una por puesto');
+select pruebas.ok((select count(*) = 2 and bool_and(hecho is null) from public.mi_checklist_hoy() where origen = 'puesto'), 'CK2 Al abrir la app, Almacén ve su checklist de HOY ya generada (2 puntos sin marcar)');
+select pruebas.ok((select count(*) = 1 and min(fecha) = public.hoy_mx() from public.checklist_dia where usuario_id = auth.uid()), 'CK3 La checklist es del día de hoy y solo una por persona');
 select public.marcar_checklist((select marca_id from public.mi_checklist_hoy() where orden = 1), true);
 select texto, hecho, marcado_por, marcado_en is not null as con_hora from public.mi_checklist_hoy();
 select pruebas.ok((select hecho and marcado_por = 'almacen' and marcado_en is not null from public.mi_checklist_hoy() where orden = 1), 'CK4 Marcar hecho guarda quién y a qué hora');
@@ -114,11 +114,12 @@ select pruebas.rechazo($$update public.checklist_marcas set hecho = true$$, 'CK5
 reset role;
 set role authenticated; select pruebas.como('entrega') \g /dev/null
 select pruebas.rechazo($$select public.marcar_checklist((select m.id from public.checklist_marcas m join public.checklist_dia d on d.id = m.checklist_id where d.rol = 'almacen' limit 1), true)$$, 'CK6 Entrega marca la checklist de Almacén');
-select public.marcar_checklist((select marca_id from public.mi_checklist_hoy() limit 1), false);
+select public.marcar_checklist((select marca_id from public.mi_checklist_hoy() where origen = 'puesto' limit 1), false);
 reset role;
 set role authenticated; select pruebas.como('gerente') \g /dev/null
-select rol, total, hechos, no_hechos, sin_marcar, pendientes from public.checklists_pendientes() where total > 0;
-select pruebas.ok((select hechos = 1 and sin_marcar = 1 from public.checklists_pendientes() where rol = 'almacen') and (select no_hechos = 1 from public.checklists_pendientes() where rol = 'entrega'),
+select rol, nombre, total, hechos, no_hechos, sin_marcar, pendientes from public.checklists_pendientes() where total > 0;
+select pruebas.ok((select hechos = 1 and pendientes @> '[{"texto": "Punto de prueba 2", "estado": "sin_marcar"}]' and not pendientes @> '[{"texto": "Punto de prueba 1 (los reales los define DRM)"}]' from public.checklists_pendientes() where rol = 'almacen')
+                  and (select no_hechos = 1 and pendientes @> '[{"texto": "Punto de prueba de entrega", "estado": "no_hecho"}]' from public.checklists_pendientes() where rol = 'entrega'),
                   'CK7 Al cierre, gerente_comercial ve los pendientes: Almacén 1 sin marcar, Entrega 1 «no hecho»');
 reset role;
 set role authenticated; select pruebas.como('vendedor1') \g /dev/null
@@ -129,5 +130,5 @@ set role authenticated; select pruebas.como('director') \g /dev/null
 insert into public.checklist_puntos (rol, texto, orden) values ('almacen', 'Punto de prueba 3', 3);
 reset role;
 set role authenticated; select pruebas.como('almacen') \g /dev/null
-select pruebas.ok((select count(*) = 3 from public.mi_checklist_hoy()), 'CK9 Un punto que dirección agrega hoy aparece en la checklist de hoy sin perder las marcas');
+select pruebas.ok((select count(*) = 3 from public.mi_checklist_hoy() where origen = 'puesto') and (select hecho from public.mi_checklist_hoy() where orden = 1), 'CK9 Un punto que dirección agrega hoy aparece en la checklist de hoy sin perder las marcas');
 reset role;

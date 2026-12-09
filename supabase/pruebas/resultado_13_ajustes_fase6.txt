@@ -1,0 +1,171 @@
+================ 1) Tarifa fija de renta: la pone el director ================
+                                            ok                                            
+------------------------------------------------------------------------------------------
+ PASA   TA1 Mientras la torre no tenga tarifa, el director tiene la tarea en su checklist
+
+                                           rechazo                                            
+----------------------------------------------------------------------------------------------
+ PASA   TF1 gerente_comercial pone la tarifa → rechazado: La tarifa fija la pone el director.
+
+                                              rechazo                                              
+---------------------------------------------------------------------------------------------------
+ PASA   TF2 Cambiar la tarifa directo en la tabla → rechazado: permission denied for table equipos
+
+                                        rechazo                                         
+----------------------------------------------------------------------------------------
+ PASA   TF3 El vendedor pone la tarifa → rechazado: La tarifa fija la pone el director.
+
+                                                             rechazo                                                             
+---------------------------------------------------------------------------------------------------------------------------------
+ PASA   TF4 Renta sin importe y sin tarifa → rechazado: Captura el importe de la renta (el director aún no pone la tarifa fija).
+
+      nombre      |  tarifa  
+------------------+----------
+ Torre 2 (prueba) | 10000.00
+
+                                    ok                                     
+---------------------------------------------------------------------------
+ PASA   TF5 El director pone la tarifa fija de $10,000 y queda en bitácora
+
+                            ok                             
+-----------------------------------------------------------
+ PASA   TA2 Con la tarifa puesta, la tarea ya no se genera
+
+================ 2) Importe: por omisión la tarifa; otro importe con motivo; IVA lo decide el cliente ================
+  folio   | importe  | tarifa_base | con_iva | iva  |  total   
+----------+----------+-------------+---------+------+----------
+ REN-0004 | 10000.00 |    10000.00 | f       | 0.00 | 10000.00
+
+                             ok                             
+------------------------------------------------------------
+ PASA   RT1 Sin importe: toma la tarifa de $10,000, sin IVA
+
+                                                                            rechazo                                                                            
+---------------------------------------------------------------------------------------------------------------------------------------------------------------
+ PASA   RT2 Importe distinto a la tarifa SIN motivo → rechazado: El importe es distinto a la tarifa (10000.00): anota el motivo (descuento u otra cotización).
+
+  folio   | importe | tarifa_base 
+----------+---------+-------------
+ REN-0005 | 8500.00 |    10000.00
+
+                                               ok                                                
+-------------------------------------------------------------------------------------------------
+ PASA   RT3 Importe de $8,500 con motivo (descuento): se acepta y guarda la tarifa de referencia
+
+                                     ok                                     
+----------------------------------------------------------------------------
+ PASA   RT4 El importe distinto a la tarifa queda en bitácora con su motivo
+
+  folio   | importe  |   iva   |  total   
+----------+----------+---------+----------
+ REN-0006 | 10000.00 | 1600.00 | 11600.00
+
+                             ok                             
+------------------------------------------------------------
+ PASA   RT5 El cliente pide IVA: $10,000 + $1,600 = $11,600
+
+                                           rechazo                                            
+----------------------------------------------------------------------------------------------
+ PASA   RT6 Anticipo igual al total con IVA → rechazado: El anticipo debe ser menor al total.
+
+  folio   |  total   | anticipo 
+----------+----------+----------
+ REN-0007 | 11600.00 |  1600.00
+
+ completo 
+----------
+ t
+
+  folio   |  total   | anticipo |  saldo   | plazo_dias 
+----------+----------+----------+----------+------------
+ REN-0007 | 11600.00 |  1600.00 | 10000.00 |         30
+
+                                                    ok                                                    
+----------------------------------------------------------------------------------------------------------
+ PASA   RT7 Renta a crédito con IVA: la cuenta es por el total con IVA ($11,600), saldo $10,000 a 30 días
+
+================ 3) Checklist personal y por puesto ================
+                  texto                   |  origen  | hecho 
+------------------------------------------+----------+-------
+ Punto del puesto vendedor (prueba)       | puesto   | 
+ Visitar Hospital R3 (personal de prueba) | personal | 
+
+                                 ok                                 
+--------------------------------------------------------------------
+ PASA   CP1 Vendedor 1 ve el punto de su puesto y su punto personal
+
+ marcar_checklist 
+------------------
+ 
+
+                                                       ok                                                        
+-----------------------------------------------------------------------------------------------------------------
+ PASA   CP2 Vendedor 2 tiene su propia checklist: el punto del puesto sin marcar y sin el personal de Vendedor 1
+
+                                               rechazo                                                
+------------------------------------------------------------------------------------------------------
+ PASA   CP3 Vendedor 2 marca la checklist de Vendedor 1 → rechazado: Solo marcas tu checklist de hoy.
+
+                           ok                           
+--------------------------------------------------------
+ PASA   CP4 Vendedor 2 no ve la checklist de Vendedor 1
+
+   rol    |  nombre   | total | hechos | sin_marcar 
+----------+-----------+-------+--------+------------
+ vendedor | vendedor1 |     2 |      1 |          1
+ vendedor | vendedor2 |     1 |      0 |          1
+
+                                                 ok                                                 
+----------------------------------------------------------------------------------------------------
+ PASA   CP5 Pendientes al cierre por persona: Vendedor 1 ya lo hizo, Vendedor 2 lo tiene sin marcar
+
+                        ok                         
+---------------------------------------------------
+ PASA   CP6 Una sola checklist por persona por día
+
+================ 4) Puntos automáticos de la app ================
+                                        texto                                         
+--------------------------------------------------------------------------------------
+ Tus ventas van bajas (0% de lo esperado a hoy para tu meta): busca prospectos nuevos
+
+                                              ok                                              
+----------------------------------------------------------------------------------------------
+ PASA   AU1 Ventas por debajo de lo esperado para su meta: la app le pone «buscar prospectos»
+
+ marcar_checklist 
+------------------
+ 
+
+                                              ok                                               
+-----------------------------------------------------------------------------------------------
+ PASA   AU2 El punto automático se marca como cualquier otro y no se duplica al volver a abrir
+
+                                  ok                                   
+-----------------------------------------------------------------------
+ PASA   AU3 Vendedor que va arriba de su meta: sin punto de prospectos
+
+  folio   
+----------
+ REN-0008
+
+                          texto                           
+----------------------------------------------------------
+ Surtir 11 solicitud(es) autorizada(s)
+ Preparar la salida de Torre 2 (prueba) (REN-0008, 09/12)
+
+                                          ok                                          
+--------------------------------------------------------------------------------------
+ PASA   AU4 Renta que sale mañana: almacén tiene «Preparar la salida» en su checklist
+
+                                   ok                                    
+-------------------------------------------------------------------------
+ PASA   AU5 Cada puesto recibe solo los puntos automáticos de su trabajo
+
+                                ok                                 
+-------------------------------------------------------------------
+ PASA   AU6 La torre sin tarifa sigue dándole la tarea al director
+
+                                                            rechazo                                                            
+-------------------------------------------------------------------------------------------------------------------------------
+ PASA   AU7 Llamar directo a la función interna de puntos automáticos → rechazado: permission denied for function _puntos_auto
+

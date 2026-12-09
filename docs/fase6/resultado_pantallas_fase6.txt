@@ -1,5 +1,6 @@
 PASA   Con puntos sin marcar, la app abre primero en la Checklist del día
 PASA   Muestra cuántos puntos faltan
+PASA   Se distinguen los puntos del puesto, los personales y los que pone la app (ventas bajas → prospectos)
 PASA   El vendedor solo ve su checklist (no la de otros puestos)
 PASA   Marca «Hecho» con la función de la base (quién y hora los pone la base)
 PASA   Se ve quién lo marcó y a qué hora
@@ -7,8 +8,11 @@ PASA   El vendedor solo ve sus rentas
 PASA   Calendario: los días de su renta salen como reservados
 PASA   El vendedor no registra salida/regreso ni administra equipos
 PASA   Fechas que chocan con otra renta: avisa y no deja registrar
-PASA   Pide el importe (la tarifa se captura en cada renta)
-PASA   Nueva renta a crédito: equipo, cliente, fechas, importe $18,000 y anticipo $3,000
+PASA   El importe viene con la tarifa fija que puso el director ($15,000)
+PASA   Sin importe no se registra
+PASA   Importe distinto a la tarifa: pide el motivo
+PASA   El cliente pide IVA: total $20,880 ($18,000 + IVA)
+PASA   Nueva renta a crédito con IVA: importe $18,000, anticipo $3,000 y el motivo
 PASA   Cancelar pide motivo
 PASA   El vendedor cancela su renta reservada con motivo
 PASA   Con la checklist ya marcada, almacén abre en su pantalla de trabajo
@@ -22,14 +26,17 @@ PASA   Regreso con faltante: avisa que el equipo quedará en revisión
 PASA   El regreso incompleto se registra con foto, faltante y nota
 PASA   El director también abre en su checklist si tiene puntos sin marcar
 PASA   Banner de aviso: la torre regresó incompleta
-PASA   Pendientes por puesto: almacén 1 de 3, con lo no hecho y lo sin marcar
-PASA   Dirección captura un punto para Vendedor y se agrega a la checklist de hoy
+PASA   Pendientes al cierre por persona: Almacén Uno 1 de 3, con lo no hecho y lo sin marcar
+PASA   Cada vendedor tiene su propia checklist (personal y por puesto)
+PASA   Dirección captura un punto personal para Vendedor Dos y se agrega a su checklist de hoy
 PASA   El equipo se ve «En revisión»
 PASA   Se puede ver la foto de la salida
 PASA   Director libera el equipo con motivo
 PASA   «Atendido» quita el aviso del banner
+PASA   El director pone la tarifa fija de la torre ($15,000)
 PASA   Director agrega un componente a la torre
+PASA   gerente_comercial ve la tarifa pero solo el director la pone
 PASA   Checklist marcada (aunque sea «no hecho»): cobranza abre en Cobranza
 PASA   Cobranza tiene Checklist en el menú y no Renta
 
-33 de 33 casos de pantalla pasan
+40 de 40 casos de pantalla pasan

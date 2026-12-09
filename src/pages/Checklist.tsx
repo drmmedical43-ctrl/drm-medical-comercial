@@ -5,11 +5,14 @@ import { esDireccion } from '../lib/permisos';
 import { q, useCarga } from '../lib/datos';
 import { fecha, fechaHora, ROL_TXT } from '../lib/format';
 import { hoyMx } from '../lib/periodos';
-import type { Rol } from '../lib/types';
+import type { Perfil, Rol } from '../lib/types';
+import { cargarPerfiles } from '../lib/datos';
 
-export interface MarcaHoy { marca_id: number; texto: string; orden: number; hecho: boolean | null; marcado_por: string | null; marcado_en: string | null }
-interface Pendiente { rol: Rol; total: number; hechos: number; no_hechos: number; sin_marcar: number; pendientes: { texto: string; estado: 'no_hecho' | 'sin_marcar' }[] }
-interface Punto { id: number; rol: Rol; texto: string; orden: number; activo: boolean }
+export interface MarcaHoy { marca_id: number; texto: string; orden: number; hecho: boolean | null; marcado_por: string | null; marcado_en: string | null; origen: 'puesto' | 'personal' | 'auto' }
+interface Pendiente { rol: Rol; usuario_id: string; nombre: string; total: number; hechos: number; no_hechos: number; sin_marcar: number; pendientes: { texto: string; origen: string; estado: 'no_hecho' | 'sin_marcar' }[] }
+interface Punto { id: number; rol: Rol; usuario_id: string | null; texto: string; orden: number; activo: boolean }
+
+const ORIGEN: Record<string, string> = { puesto: 'Del puesto', personal: 'Personal', auto: 'La app' };
 
 const PUESTOS: Rol[] = ['vendedor', 'gerente_comercial', 'director', 'almacen', 'entrega', 'cobranza'];
 
@@ -53,7 +56,7 @@ function MiChecklist() {
     <div>
       {err && <div className="errores">{err}</div>}
       {datos.length === 0 ? (
-        <div className="tarjeta muted">Tu puesto aún no tiene puntos de checklist. Dirección los captura en «Puntos de cada puesto».</div>
+        <div className="tarjeta muted">Hoy no tienes puntos en tu checklist.</div>
       ) : (
         <>
           <div className={faltan ? 'aviso' : 'exito'}>{faltan ? `Te faltan ${faltan} de ${datos.length} puntos por marcar.` : 'Checklist de hoy completa.'}</div>
@@ -61,7 +64,7 @@ function MiChecklist() {
             {datos.map((m) => (
               <div key={m.marca_id} className="fila entre check-punto">
                 <div style={{ flex: 1, minWidth: 200 }}>
-                  <div>{m.texto}</div>
+                  <div>{m.texto} <span className={`etiqueta ${m.origen === 'auto' ? 'factura' : m.origen === 'personal' ? 'remision' : ''}`}>{ORIGEN[m.origen]}</span></div>
                   {m.hecho !== null && <div className="muted">{m.hecho ? '✓ Hecho' : '✗ No hecho'} · {m.marcado_por} · {fechaHora(m.marcado_en)}</div>}
                 </div>
                 <div className="segmentos" role="group" aria-label={m.texto}>
@@ -88,17 +91,18 @@ function Pendientes() {
       </div>
       {error && <div className="errores">{error}</div>}
       {datos && datos.length === 0 && <div className="tarjeta muted">No hay checklists generadas para ese día.</div>}
+      {datos && datos.length > 0 && <div className="muted" style={{ marginBottom: 8 }}>{datos.filter((p) => p.total > 0 && p.hechos === p.total).length} de {datos.length} personas con su checklist completa.</div>}
       <div className="rejilla-2">
         {datos?.map((p) => (
-          <div key={p.rol} className="tarjeta">
+          <div key={p.usuario_id} className="tarjeta">
             <div className="fila entre">
-              <b>{ROL_TXT[p.rol]}</b>
+              <div><b>{p.nombre}</b> <span className="muted">· {ROL_TXT[p.rol]}</span></div>
               <span className={`etiqueta ${p.total && p.hechos === p.total ? 'ok' : p.no_hechos ? 'vencida' : 'pendiente'}`}>{p.hechos} de {p.total} hechos</span>
             </div>
             {p.total === 0 && <div className="muted">Sin puntos capturados.</div>}
             {p.pendientes.length > 0 && (
               <ul style={{ margin: '8px 0 0', paddingLeft: 18 }}>
-                {p.pendientes.map((x, i) => <li key={i}>{x.texto} <span className="muted">· {x.estado === 'no_hecho' ? 'marcado «no hecho»' : 'sin marcar'}</span></li>)}
+                {p.pendientes.map((x, i) => <li key={i}>{x.texto} <span className="muted">· {x.estado === 'no_hecho' ? 'marcado «no hecho»' : 'sin marcar'}{x.origen === 'auto' ? ' · de la app' : ''}</span></li>)}
               </ul>
             )}
           </div>
@@ -111,17 +115,21 @@ function Pendientes() {
 function Puntos() {
   const [rol, setRol] = useState<Rol>('vendedor');
   const [texto, setTexto] = useState('');
+  const [para, setPara] = useState('');   // '' = todo el puesto; si no, id de la persona
+  const perfiles = useCarga(cargarPerfiles);
+  const personas = (perfiles.datos ?? []).filter((x: Perfil) => x.activo && x.rol === rol);
+  const nombre = (id: string | null) => { const x = perfiles.datos?.find((y) => y.id === id); return x ? (x.nombre || x.usuario) : ''; };
   const [err, setErr] = useState(''); const [msg, setMsg] = useState('');
   const { datos, recargar } = useCarga(() => q<Punto[]>(supabase.from('checklist_puntos').select('*').eq('rol', rol).order('orden').order('id')), [rol]);
   async function agregar() {
     setErr(''); setMsg('');
     if (!texto.trim()) { setErr('Escribe el punto.'); return; }
     const orden = (datos?.reduce((m, p) => Math.max(m, p.orden), 0) ?? 0) + 10;
-    const { error: e } = await supabase.from('checklist_puntos').insert({ rol, texto: texto.trim(), orden });
+    const { error: e } = await supabase.from('checklist_puntos').insert({ rol, usuario_id: para || null, texto: texto.trim(), orden });
     if (e) { setErr(mensajeError(e)); return; }
     // Se agrega también a la checklist de hoy de ese puesto
     await supabase.rpc('generar_checklists', { p_fecha: hoyMx() });
-    setTexto(''); setMsg('Punto agregado; ya aparece en la checklist de hoy.'); recargar();
+    setTexto(''); setMsg(`Punto agregado${para ? ` para ${nombre(para)}` : ` para todo el puesto`}; ya aparece en la checklist de hoy.`); recargar();
   }
   async function activar(p: Punto, activo: boolean) {
     setErr('');
@@ -130,14 +138,20 @@ function Puntos() {
   }
   return (
     <div>
-      <div className="aviso">Los puntos de cada puesto los define DRM. Un punto nuevo se agrega a la checklist de hoy; uno desactivado deja de salir desde mañana.</div>
+      <div className="aviso">Dirección captura puntos para todo un puesto o para una persona. Además, la app agrega sola los pendientes de cada quien (flujo de trabajo, papelería, ventas bajas, salidas de renta…). Un punto nuevo se agrega a la checklist de hoy; uno desactivado deja de salir desde mañana.</div>
       {err && <div className="errores">{err}</div>}
       {msg && <div className="exito">{msg}</div>}
       <div className="tarjeta">
         <div className="fila" style={{ alignItems: 'flex-end' }}>
           <div className="campo"><label htmlFor="pt-rol">Puesto</label>
-            <select id="pt-rol" value={rol} onChange={(e) => setRol(e.target.value as Rol)}>
+            <select id="pt-rol" value={rol} onChange={(e) => { setRol(e.target.value as Rol); setPara(''); }}>
               {PUESTOS.map((r) => <option key={r} value={r}>{ROL_TXT[r]}</option>)}
+            </select>
+          </div>
+          <div className="campo"><label htmlFor="pt-para">Para</label>
+            <select id="pt-para" value={para} onChange={(e) => setPara(e.target.value)}>
+              <option value="">Todo el puesto</option>
+              {personas.map((x) => <option key={x.id} value={x.id}>Solo {x.nombre || x.usuario}</option>)}
             </select>
           </div>
           <div className="campo" style={{ flex: 1, minWidth: 220 }}><label htmlFor="pt-texto">Nuevo punto</label>
@@ -148,12 +162,13 @@ function Puntos() {
       </div>
       <div className="tarjeta tabla-caja">
         <table className="tabla">
-          <thead><tr><th>Punto</th><th>Estado</th><th /></tr></thead>
+          <thead><tr><th>Punto</th><th>Para</th><th>Estado</th><th /></tr></thead>
           <tbody>
-            {datos?.length === 0 && <tr><td colSpan={3} className="muted">Sin puntos para {ROL_TXT[rol]}.</td></tr>}
+            {datos?.length === 0 && <tr><td colSpan={4} className="muted">Sin puntos para {ROL_TXT[rol]}.</td></tr>}
             {datos?.map((p) => (
               <tr key={p.id}>
                 <td>{p.texto}</td>
+                <td>{p.usuario_id ? nombre(p.usuario_id) : 'Todo el puesto'}</td>
                 <td><span className={`etiqueta ${p.activo ? 'ok' : 'inactivo'}`}>{p.activo ? 'Activo' : 'Inactivo'}</span></td>
                 <td className="num"><button className="btn sec chico" onClick={() => activar(p, !p.activo)}>{p.activo ? 'Desactivar' : 'Activar'}</button></td>
               </tr>

@@ -34,9 +34,9 @@
 --------------------------------------------------------------------------------------------------
  PASA   RN1b La renta del 12 al 13 sí se acepta (sin traslape) y a crédito con papelería completa
 
-                                  rechazo                                  
----------------------------------------------------------------------------
- PASA   RN3 Renta sin importe → rechazado: Captura el importe de la renta.
+                                                      rechazo                                                       
+--------------------------------------------------------------------------------------------------------------------
+ PASA   RN3 Renta sin importe → rechazado: Captura el importe de la renta (el director aún no pone la tarifa fija).
 
                                                               rechazo                                                               
 ------------------------------------------------------------------------------------------------------------------------------------
@@ -163,14 +163,15 @@
 -----------------------------------------------+-------
  Punto de prueba 1 (los reales los define DRM) | 
  Punto de prueba 2                             | 
+ Surtir 11 solicitud(es) autorizada(s)         | 
 
                                               ok                                              
 ----------------------------------------------------------------------------------------------
  PASA   CK2 Al abrir la app, Almacén ve su checklist de HOY ya generada (2 puntos sin marcar)
 
-                               ok                                
------------------------------------------------------------------
- PASA   CK3 La checklist es del día de hoy y solo una por puesto
+                                ok                                
+------------------------------------------------------------------
+ PASA   CK3 La checklist es del día de hoy y solo una por persona
 
  marcar_checklist 
 ------------------
@@ -180,6 +181,7 @@
 -----------------------------------------------+-------+-------------+----------
  Punto de prueba 1 (los reales los define DRM) | t     | almacen     | t
  Punto de prueba 2                             |       |             | f
+ Surtir 11 solicitud(es) autorizada(s)         |       |             | f
 
                         ok                         
 ---------------------------------------------------
@@ -189,18 +191,18 @@
 ------------------------------------------------------------------------------------------------------------------
  PASA   CK5 Marcar directo en la tabla (sin la función) → rechazado: permission denied for table checklist_marcas
 
-                                                   rechazo                                                   
--------------------------------------------------------------------------------------------------------------
- PASA   CK6 Entrega marca la checklist de Almacén → rechazado: Solo marcas la checklist de hoy de tu puesto.
+                                            rechazo                                             
+------------------------------------------------------------------------------------------------
+ PASA   CK6 Entrega marca la checklist de Almacén → rechazado: Solo marcas tu checklist de hoy.
 
  marcar_checklist 
 ------------------
  
 
-   rol   | total | hechos | no_hechos | sin_marcar |                           pendientes                            
----------+-------+--------+-----------+------------+-----------------------------------------------------------------
- almacen |     2 |      1 |         0 |          1 | [{"texto": "Punto de prueba 2", "estado": "sin_marcar"}]
- entrega |     1 |      0 |         1 |          0 | [{"texto": "Punto de prueba de entrega", "estado": "no_hecho"}]
+   rol   | nombre  | total | hechos | no_hechos | sin_marcar |                                                                                 pendientes                                                                                 
+---------+---------+-------+--------+-----------+------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ almacen | almacen |     3 |      1 |         0 |          2 | [{"texto": "Punto de prueba 2", "estado": "sin_marcar", "origen": "puesto"}, {"texto": "Surtir 11 solicitud(es) autorizada(s)", "estado": "sin_marcar", "origen": "auto"}]
+ entrega | entrega |     1 |      0 |         1 |          0 | [{"texto": "Punto de prueba de entrega", "estado": "no_hecho", "origen": "puesto"}]
 
                                                   ok                                                   
 -------------------------------------------------------------------------------------------------------

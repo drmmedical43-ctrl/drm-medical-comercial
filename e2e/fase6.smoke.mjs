@@ -5,10 +5,12 @@ const { chromium } = await import(process.env.PW ?? 'playwright');
 
 const [, , BASE, OUT] = process.argv;
 const U = {
+  gerente_comercial: '00000000-0000-0000-0000-0000000000a1',
   vendedor: '00000000-0000-0000-0000-0000000000b2', director: '00000000-0000-0000-0000-0000000000d1',
   almacen: '00000000-0000-0000-0000-0000000000c1', cobranza: '00000000-0000-0000-0000-0000000000e1',
 };
-const perfiles = Object.entries(U).map(([rol, id]) => ({ id, nombre: rol + ' prueba', usuario: rol, rol, activo: true, creado_en: '2026-12-08' }));
+const perfiles = Object.entries(U).map(([rol, id]) => ({ id, nombre: rol === 'vendedor' ? 'Vendedor Dos' : rol + ' prueba', usuario: rol, rol, activo: true, creado_en: '2026-12-08' }));
+perfiles.push({ id: '00000000-0000-0000-0000-0000000000b1', nombre: 'Vendedor Uno', usuario: 'vendedor1', rol: 'vendedor', activo: true, creado_en: '2026-12-08' });
 const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mazatlan', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const dia = (n) => { const d = new Date(hoy + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 // PNG 8×8 válido (para que el navegador lo pueda reducir antes de subirlo)
@@ -46,8 +48,9 @@ async function sesion(page, rol, { equipoEstado = 'disponible', checklist = [], 
         return r.fulfill({ json: null });
       }
       if (t === 'checklists_pendientes') return r.fulfill({ json: [
-        { rol: 'almacen', total: 3, hechos: 1, no_hechos: 1, sin_marcar: 1, pendientes: [{ texto: 'Revisar caducidades', estado: 'no_hecho' }, { texto: 'Conteo de cajas', estado: 'sin_marcar' }] },
-        { rol: 'vendedor', total: 2, hechos: 2, no_hechos: 0, sin_marcar: 0, pendientes: [] }] });
+        { rol: 'almacen', usuario_id: U.almacen, nombre: 'Almacén Uno', total: 3, hechos: 1, no_hechos: 1, sin_marcar: 1, pendientes: [{ texto: 'Revisar caducidades', origen: 'puesto', estado: 'no_hecho' }, { texto: 'Preparar la salida de Torre Stryker 1688 (REN-0005, 11/12)', origen: 'auto', estado: 'sin_marcar' }] },
+        { rol: 'vendedor', usuario_id: U.vendedor, nombre: 'Vendedor Dos', total: 2, hechos: 2, no_hechos: 0, sin_marcar: 0, pendientes: [] },
+        { rol: 'vendedor', usuario_id: '00000000-0000-0000-0000-0000000000b1', nombre: 'Vendedor Uno', total: 3, hechos: 1, no_hechos: 0, sin_marcar: 2, pendientes: [{ texto: 'Revisar agenda de cirugías', origen: 'puesto', estado: 'sin_marcar' }, { texto: 'Atender 1 pendiente(s) de tu Flujo de trabajo', origen: 'auto', estado: 'sin_marcar' }] }] });
       if (t === 'ocupacion_equipo') return r.fulfill({ json: rentas.map((x) => ({ fecha_inicio: x.fecha_inicio, fecha_fin: x.fecha_fin, estado: x.estado })) });
       if (t === 'crear_renta') return r.fulfill({ json: { id: 7, folio: 'REN-0007' } });
       return r.fulfill({ json: null });
@@ -55,9 +58,9 @@ async function sesion(page, rol, { equipoEstado = 'disponible', checklist = [], 
     if (m !== 'GET') { escrituras.push({ t, m, body: req.postDataJSON(), q: u.search });
       if (t === 'avisos') estado.avisos = [];
       return r.fulfill({ status: m === 'POST' ? 201 : 204, body: '' }); }
-    if (t === 'perfiles') { const x = perfiles.filter((p) => p.id === uid); return r.fulfill({ json: one ? x[0] : x }); }
+    if (t === 'perfiles') { const x = (one || u.searchParams.get('id')) ? perfiles.filter((p) => p.id === uid) : perfiles; return r.fulfill({ json: one ? x[0] : x }); }
     if (t === 'avisos') return r.fulfill({ json: estado.avisos });
-    if (t === 'equipos') return r.fulfill({ json: [{ id: 1, nombre: 'Torre Stryker 1688', numero_serie: 'S-1688-01', descripcion: 'Torre de laparoscopía', estado: equipoEstado }] });
+    if (t === 'equipos') return r.fulfill({ json: [{ id: 1, nombre: 'Torre Stryker 1688', numero_serie: 'S-1688-01', descripcion: 'Torre de laparoscopía', estado: equipoEstado, tarifa: equipoEstado === 'disponible' ? 15000 : null }] });
     if (t === 'equipo_componentes') return r.fulfill({ json: componentes });
     if (t === 'v_calendario_rentas') return r.fulfill({ json: rol === 'vendedor' ? rentas.filter((x) => x.vendedor_id === uid) : rentas });
     if (t === 'renta_movimientos') return r.fulfill({ json: movs });
@@ -75,18 +78,22 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
 {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await sesion(page, 'vendedor', { checklist: [
-    { marca_id: 1, texto: 'Revisar agenda de cirugías', orden: 10, hecho: null, marcado_por: null, marcado_en: null },
-    { marca_id: 2, texto: 'Dar seguimiento a cotizaciones en espera', orden: 20, hecho: true, marcado_por: 'vendedor prueba', marcado_en: hoy + 'T15:10:00Z' }] });
+    { marca_id: 1, texto: 'Revisar agenda de cirugías', orden: 10, hecho: null, marcado_por: null, marcado_en: null, origen: 'puesto' },
+    { marca_id: 3, texto: 'Tus ventas van bajas (62% de lo esperado a hoy para tu meta): busca prospectos nuevos', orden: 1004, hecho: null, marcado_por: null, marcado_en: null, origen: 'auto' },
+    { marca_id: 2, texto: 'Visitar Hospital Ángeles', orden: 20, hecho: true, marcado_por: 'vendedor prueba', marcado_en: hoy + 'T15:10:00Z', origen: 'personal' }] });
   await page.goto(BASE + '/');
   await page.getByRole('heading', { name: 'Checklist del día' }).waitFor();
   ok(page.url().endsWith('/checklist'), 'Con puntos sin marcar, la app abre primero en la Checklist del día');
   await page.getByText('Te faltan').waitFor();
-  ok(await page.getByText('Te faltan 1 de 2 puntos por marcar.').count() === 1, 'Muestra cuántos puntos faltan');
+  ok(await page.getByText('Te faltan 2 de 3 puntos por marcar.').count() === 1, 'Muestra cuántos puntos faltan');
+  ok((await page.locator('.check-punto', { hasText: 'busca prospectos' }).innerText()).includes('La app') && (await page.locator('.check-punto', { hasText: 'Visitar Hospital' }).innerText()).includes('Personal'),
+    'Se distinguen los puntos del puesto, los personales y los que pone la app (ventas bajas → prospectos)');
   ok(await page.getByRole('tab').count() === 0 && await page.getByRole('button', { name: 'Pendientes por puesto' }).count() === 0, 'El vendedor solo ve su checklist (no la de otros puestos)');
   await page.screenshot({ path: `${OUT}/20_vendedor_checklist_celular.png`, fullPage: true });
   await page.getByRole('group', { name: 'Revisar agenda de cirugías' }).getByRole('button', { name: '✓ Hecho' }).click();
+  await page.getByRole('group', { name: /busca prospectos/ }).getByRole('button', { name: '✓ Hecho' }).click();
   await page.getByText('Checklist de hoy completa.').waitFor();
-  ok(ult('marcar_checklist')?.p_marca === 1 && ult('marcar_checklist')?.p_hecho === true, 'Marca «Hecho» con la función de la base (quién y hora los pone la base)');
+  ok(rpcs.some((x) => x.fn === 'marcar_checklist' && x.body.p_marca === 1 && x.body.p_hecho === true), 'Marca «Hecho» con la función de la base (quién y hora los pone la base)');
   ok((await page.locator('.check-punto', { hasText: 'Revisar agenda' }).innerText()).includes('vendedor prueba'), 'Se ve quién lo marcó y a qué hora');
 
   await page.goto(BASE + '/renta');
@@ -106,15 +113,23 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
   ok(await page.getByText('El equipo ya está ocupado en parte de esas fechas').count() === 1 && await page.getByRole('button', { name: 'Registrar renta' }).isDisabled(),
     'Fechas que chocan con otra renta: avisa y no deja registrar');
   await page.getByLabel('Inicio').fill(dia(10)); await page.getByLabel('Fin').fill(dia(12));
+  ok(await page.getByLabel('Importe de la renta').inputValue() === '15000', 'El importe viene con la tarifa fija que puso el director ($15,000)');
+  await page.getByLabel('Importe de la renta').fill('');
   await page.getByRole('button', { name: 'Registrar renta' }).click();
-  ok(await page.getByText('Captura el importe de la renta.').count() === 1, 'Pide el importe (la tarifa se captura en cada renta)');
+  ok(await page.getByText('Captura el importe de la renta.').count() === 1, 'Sin importe no se registra');
   await page.getByLabel('Importe de la renta').fill('18000');
   await page.getByLabel(/A crédito/).check(); await page.getByLabel('Anticipo').fill('3000');
   await page.getByRole('button', { name: 'Registrar renta' }).click();
+  ok(await page.getByText('El importe es distinto a la tarifa: anota el motivo').count() === 1, 'Importe distinto a la tarifa: pide el motivo');
+  await page.getByLabel('Motivo del importe distinto a la tarifa').fill('Cotización especial por 2 días');
+  await page.getByLabel('El cliente pide IVA').check();
+  ok((await page.getByRole('dialog').innerText()).includes('Total: $20,880.00 ($18,000.00 + IVA $2,880.00)'), 'El cliente pide IVA: total $20,880 ($18,000 + IVA)');
+  await page.screenshot({ path: `${OUT}/27_vendedor_nueva_renta_tarifa_iva_celular.png`, fullPage: true });
+  await page.getByRole('button', { name: 'Registrar renta' }).click();
   await page.getByText('Renta REN-0007 registrada.').waitFor();
   const cr = ult('crear_renta');
-  ok(cr.p_equipo === 1 && cr.p_cliente === 1 && cr.p_inicio === dia(10) && cr.p_fin === dia(12) && cr.p_importe === 18000 && cr.p_con_credito === true && cr.p_anticipo === 3000,
-    'Nueva renta a crédito: equipo, cliente, fechas, importe $18,000 y anticipo $3,000');
+  ok(cr.p_equipo === 1 && cr.p_cliente === 1 && cr.p_inicio === dia(10) && cr.p_fin === dia(12) && cr.p_importe === 18000 && cr.p_con_credito === true && cr.p_anticipo === 3000 && cr.p_con_iva === true && cr.p_notas === 'Cotización especial por 2 días',
+    'Nueva renta a crédito con IVA: importe $18,000, anticipo $3,000 y el motivo');
   await page.getByRole('button', { name: 'Cancelar' }).click();
   await page.getByRole('button', { name: 'Cancelar renta' }).click();
   ok(await page.getByText('El motivo es obligatorio.').count() === 1, 'Cancelar pide motivo');
@@ -129,7 +144,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
 {
   rpcs = []; subidas = [];
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  await sesion(page, 'almacen', { checklist: [{ marca_id: 9, texto: 'Revisar caducidades', orden: 10, hecho: true, marcado_por: 'almacen prueba', marcado_en: hoy + 'T14:00:00Z' }] });
+  await sesion(page, 'almacen', { checklist: [{ marca_id: 9, texto: 'Revisar caducidades', orden: 10, hecho: true, marcado_por: 'almacen prueba', marcado_en: hoy + 'T14:00:00Z', origen: 'puesto' }] });
   await page.goto(BASE + '/');
   await page.getByRole('heading', { name: 'Almacén' }).first().waitFor();
   ok(page.url().endsWith('/almacen'), 'Con la checklist ya marcada, almacén abre en su pantalla de trabajo');
@@ -173,7 +188,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
 {
   rpcs = []; escrituras = [];
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  await sesion(page, 'director', { equipoEstado: 'en_revision', checklist: [{ marca_id: 20, texto: 'Revisar pendientes de cobranza', orden: 10, hecho: null, marcado_por: null, marcado_en: null }],
+  await sesion(page, 'director', { equipoEstado: 'en_revision', checklist: [{ marca_id: 20, texto: 'Poner la tarifa fija de renta de Torre Stryker 1688', orden: 1001, hecho: null, marcado_por: null, marcado_en: null, origen: 'auto' }],
     avisos: [{ id: 1, tipo: 'regreso_incompleto_renta', titulo: 'Torre Stryker 1688 regresó incompleta · REN-0006', mensaje: 'Falta: Cable de luz (1 de 2). El equipo quedó en revisión.', creado_en: hoy + 'T18:00:00Z' }] });
   await page.goto(BASE + '/');
   await page.getByRole('heading', { name: 'Checklist del día' }).waitFor();
@@ -181,16 +196,19 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
   ok(await page.getByRole('region', { name: 'Avisos' }).getByText('Torre Stryker 1688 regresó incompleta · REN-0006').count() === 1, 'Banner de aviso: la torre regresó incompleta');
   await page.getByRole('button', { name: 'Pendientes por puesto' }).click();
   await page.getByText('Revisar caducidades').waitFor();
-  ok((await page.locator('.tarjeta', { hasText: 'Almacén' }).innerText()).includes('1 de 3 hechos') && (await page.locator('.tarjeta', { hasText: 'Almacén' }).innerText()).includes('marcado «no hecho»'),
-    'Pendientes por puesto: almacén 1 de 3, con lo no hecho y lo sin marcar');
+  ok((await page.locator('.tarjeta', { hasText: 'Almacén Uno' }).innerText()).includes('1 de 3 hechos') && (await page.locator('.tarjeta', { hasText: 'Almacén Uno' }).innerText()).includes('marcado «no hecho»'),
+    'Pendientes al cierre por persona: Almacén Uno 1 de 3, con lo no hecho y lo sin marcar');
+  ok(await page.locator('.tarjeta', { hasText: 'Vendedor Uno' }).count() === 1 && await page.locator('.tarjeta', { hasText: 'Vendedor Dos' }).count() === 1 && await page.getByText('1 de 3 personas con su checklist completa.').count() === 1,
+    'Cada vendedor tiene su propia checklist (personal y por puesto)');
   await page.screenshot({ path: `${OUT}/24_director_checklists_pendientes.png`, fullPage: true });
   await page.getByRole('button', { name: 'Puntos de cada puesto' }).click();
+  await page.getByLabel('Para').selectOption({ label: 'Solo Vendedor Dos' });
   await page.getByLabel('Nuevo punto').fill('Confirmar cirugías de mañana');
   await page.getByRole('button', { name: 'Agregar', exact: true }).click();
   await page.getByText('Punto agregado').waitFor();
   const pt = escrituras.find((x) => x.t === 'checklist_puntos');
-  ok(pt?.m === 'POST' && pt.body.rol === 'vendedor' && pt.body.texto === 'Confirmar cirugías de mañana' && ult('generar_checklists') !== undefined,
-    'Dirección captura un punto para Vendedor y se agrega a la checklist de hoy');
+  ok(pt?.m === 'POST' && pt.body.rol === 'vendedor' && pt.body.usuario_id === U.vendedor && pt.body.texto === 'Confirmar cirugías de mañana' && ult('generar_checklists') !== undefined,
+    'Dirección captura un punto personal para Vendedor Dos y se agrega a su checklist de hoy');
 
   await page.goto(BASE + '/renta');
   await page.getByText('REN-0006', { exact: true }).waitFor();
@@ -208,6 +226,9 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
   ok(av?.m === 'PATCH' && av.body.atendido_por === U.director && av.q.includes('id=eq.1') && await page.getByRole('region', { name: 'Avisos' }).count() === 0, '«Atendido» quita el aviso del banner');
 
   await page.getByRole('button', { name: 'Equipos y componentes' }).click();
+  await page.getByLabel('Nueva tarifa').fill('15000');
+  await page.getByRole('button', { name: 'Guardar tarifa' }).click(); await page.waitForTimeout(300);
+  ok(ult('fijar_tarifa_equipo')?.p_equipo === 1 && ult('fijar_tarifa_equipo')?.p_tarifa === 15000, 'El director pone la tarifa fija de la torre ($15,000)');
   await page.getByLabel('Nuevo componente').fill('Insuflador'); await page.getByLabel('Cantidad').fill('1');
   await page.getByRole('button', { name: 'Agregar componente' }).click(); await page.waitForTimeout(300);
   const cp = escrituras.find((x) => x.t === 'equipo_componentes');
@@ -216,10 +237,20 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
   await page.close();
 }
 
+// ---------- Gerente comercial: ve la tarifa pero no la pone ----------
+{
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await sesion(page, 'gerente_comercial', { checklist: [] });
+  await page.goto(BASE + '/renta');
+  await page.getByRole('button', { name: 'Equipos y componentes' }).click();
+  ok(await page.getByLabel('Nueva tarifa').count() === 0 && await page.getByText('Tarifa fija de renta:').count() === 1, 'gerente_comercial ve la tarifa pero solo el director la pone');
+  await page.close();
+}
+
 // ---------- Cobranza: no ve Renta; checklist completa → abre en Cobranza ----------
 {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  await sesion(page, 'cobranza', { checklist: [{ marca_id: 30, texto: 'Llamar a cuentas vencidas', orden: 10, hecho: false, marcado_por: 'cobranza prueba', marcado_en: hoy + 'T15:00:00Z' }] });
+  await sesion(page, 'cobranza', { checklist: [{ marca_id: 30, texto: 'Llamar a cuentas vencidas', orden: 10, hecho: false, marcado_por: 'cobranza prueba', marcado_en: hoy + 'T15:00:00Z', origen: 'puesto' }] });
   await page.goto(BASE + '/');
   await page.waitForURL(/\/cobranza$/);
   ok(page.url().endsWith('/cobranza'), 'Checklist marcada (aunque sea «no hecho»): cobranza abre en Cobranza');

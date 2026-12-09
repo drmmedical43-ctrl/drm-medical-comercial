@@ -64,3 +64,24 @@ La checklist se genera sola cada día a las 6:00 de Mazatlán si el proyecto tie
 - Pruebas de base: `supabase/pruebas/11_casos_metas.sql`, `supabase/pruebas/12_casos_fase6.sql` y sus resultados `resultado_11_metas.txt`, `resultado_12_fase6.txt`
 - Pantallas: `src/pages/Renta.tsx`, `src/pages/Checklist.tsx`, banner de avisos en `src/components/Layout.tsx`; prueba `e2e/fase6.smoke.mjs` y resultado `docs/fase6/resultado_pantallas_fase6.txt`
 - Capturas: `docs/fase6/capturas/`
+
+## Ajustes con tus respuestas (script 17, 2026-12-09)
+
+Corre **`17_ajustes_fase6.sql`** después del 16. Se puede volver a correr sin error; si algún día vuelves a correr el 16, corre otra vez el 17.
+
+| Tema | Cómo quedó |
+|---|---|
+| Tarifa | El **director** pone la tarifa fija de cada equipo en «Equipos y componentes». Mientras falte, le aparece como tarea en su checklist. Al registrar una renta, el importe viene con la tarifa y se puede cambiar (descuento u otra cotización) anotando el motivo, que queda en bitácora. Sin tarifa, el importe se captura como antes. |
+| IVA | Lo decide el cliente en cada renta: casilla «El cliente pide IVA». Se guarda importe, IVA y total; la cuenta de Cobranza de una renta a crédito es por el total. |
+| Quién registra | Sin cambios. |
+| Puntos de checklist | Dirección captura puntos para todo un puesto o para una persona. Además la app agrega sola los pendientes de cada quien (ver abajo). |
+| Personal y por puesto | Cada persona tiene su propia checklist del día con los puntos de su puesto, los suyos personales y los automáticos. Dirección ve los pendientes por persona. |
+
+**Puntos que agrega la app** (criterios míos, se pueden ajustar):
+
+- **Vendedor:** pendientes de su Flujo de trabajo; papelería incompleta de clientes con crédito en revisión; cotizaciones en espera de 3 días o más; **ventas bajas → buscar prospectos** cuando va por debajo del 80% de lo esperado a la fecha para su meta mensual (sin meta: por debajo del 80% de lo vendido el mes pasado al mismo día).
+- **Cobranza:** créditos por decidir, cuentas vencidas y saldos a favor por resolver.
+- **Almacén:** solicitudes por surtir; **Entrega:** envíos en tránsito. Ambos: rentas que salen hoy o mañana y regresos por recibir.
+- **Director:** poner la tarifa de equipos que no la tienen. **Director y gerente:** revisar equipos que regresaron incompletos. **Gerente:** poner la meta mensual a vendedores que no la tienen.
+
+Pruebas de los ajustes: 27 casos de base (`13_casos_ajustes_fase6.sql`) y las pantallas de la Fase 6 suben a 40 casos.

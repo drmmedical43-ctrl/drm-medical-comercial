@@ -10,9 +10,9 @@ import type { Cliente } from '../lib/types';
 import Modal from '../components/Modal';
 import ClientePicker from '../components/ClientePicker';
 
-interface Equipo { id: number; nombre: string; numero_serie: string | null; descripcion: string | null; estado: 'disponible' | 'en_revision' | 'baja' }
+interface Equipo { id: number; nombre: string; numero_serie: string | null; descripcion: string | null; estado: 'disponible' | 'en_revision' | 'baja'; tarifa: number | null }
 interface Componente { id: number; equipo_id: number; nombre: string; cantidad: number; activo: boolean }
-interface RentaCal { id: number; folio: string; equipo_id: number; equipo: string; cliente_id: number; cliente: string; vendedor_id: string | null; fecha_inicio: string; fecha_fin: string; estado: string; importe: number; con_credito: boolean; anticipo: number }
+interface RentaCal { id: number; folio: string; equipo_id: number; equipo: string; cliente_id: number; cliente: string; vendedor_id: string | null; fecha_inicio: string; fecha_fin: string; estado: string; importe: number; con_credito: boolean; anticipo: number; con_iva: boolean; iva: number; total: number; tarifa_base: number | null }
 interface Ocupado { fecha_inicio: string; fecha_fin: string; estado: string }
 interface Movimiento { id: number; renta_id: number; tipo: 'salida' | 'regreso'; foto_path: string; completo: boolean | null; notas: string | null; registrado_en: string }
 
@@ -74,7 +74,7 @@ export default function Renta() {
       {msg && <div className="exito">{msg}</div>}
       {error && <div className="errores">{error}</div>}
 
-      {tab === 'equipos' && dir ? <Equipos equipos={datos.equipos} componentes={datos.componentes} onCambio={recargar} /> : (
+      {tab === 'equipos' && dir ? <Equipos equipos={datos.equipos} componentes={datos.componentes} onCambio={recargar} esDirector={rol === 'director'} /> : (
         <>
           {datos.equipos.length === 0 && <div className="tarjeta muted">Aún no hay equipos de renta. {dir ? 'Dalo de alta en «Equipos y componentes».' : 'Dirección los da de alta.'}</div>}
           {equipo && (
@@ -89,6 +89,7 @@ export default function Renta() {
                     </div>
                   ) : <b>{equipo.nombre}</b>}
                   {equipo.numero_serie && <span className="muted">Serie {equipo.numero_serie}</span>}
+                  <span className="muted">Tarifa: {equipo.tarifa ? <b>{pesos(equipo.tarifa)}</b> : 'pendiente (la pone el director)'}</span>
                   <span className={`etiqueta ${ESTADO_EQUIPO[equipo.estado].c}`}>{ESTADO_EQUIPO[equipo.estado].t}</span>
                 </div>
                 {dir && equipo.estado === 'en_revision' && <button className="btn verde chico" onClick={() => setLiberar(equipo)}>Liberar equipo</button>}
@@ -100,7 +101,7 @@ export default function Renta() {
           {equipo && (
             <div className="tarjeta tabla-caja">
               <table className="tabla">
-                <thead><tr><th>Folio</th><th>Cliente</th><th>Fechas</th><th className="num">Importe</th><th>Pago</th><th>Estado</th><th>Fotos</th><th /></tr></thead>
+                <thead><tr><th>Folio</th><th>Cliente</th><th>Fechas</th><th className="num">Total</th><th>Pago</th><th>Estado</th><th>Fotos</th><th /></tr></thead>
                 <tbody>
                   {rentasEquipo.length === 0 && <tr><td colSpan={8} className="muted">Sin rentas vigentes.</td></tr>}
                   {rentasEquipo.map((r) => {
@@ -111,7 +112,8 @@ export default function Renta() {
                         <td style={{ whiteSpace: 'nowrap' }}><b>{r.folio}</b></td>
                         <td>{r.cliente}</td>
                         <td>{fecha(r.fecha_inicio)} – {fecha(r.fecha_fin)}</td>
-                        <td className="num">{pesos(r.importe)}</td>
+                        <td className="num">{pesos(r.total)}<div className="muted">{r.con_iva ? `${pesos(r.importe)} + IVA` : 'Sin IVA'}</div>
+                          {r.tarifa_base != null && r.importe !== r.tarifa_base && <div className="muted">Tarifa {pesos(r.tarifa_base)}</div>}</td>
                         <td>{r.con_credito ? <>Crédito{r.anticipo > 0 && <div className="muted">Anticipo {pesos(r.anticipo)}</div>}</> : 'Contado'}</td>
                         <td><span className={`etiqueta ${ESTADO_RENTA[r.estado].c}`}>{ESTADO_RENTA[r.estado].t}</span></td>
                         <td>
@@ -205,11 +207,15 @@ function NuevaRenta({ equipo, ocupado, onCerrar, onListo }: { equipo: Equipo; oc
   const [lista, setLista] = useState<Cliente[] | null>(null);
   const [cliente, setCliente] = useState<number | null>(null);
   const [ini, setIni] = useState(''); const [fin, setFin] = useState('');
-  const [importe, setImporte] = useState(''); const [credito, setCredito] = useState(false); const [anticipo, setAnticipo] = useState('');
+  const [importe, setImporte] = useState(equipo.tarifa ? String(equipo.tarifa) : ''); const [credito, setCredito] = useState(false); const [anticipo, setAnticipo] = useState('');
+  const [conIva, setConIva] = useState(false);
   const [notas, setNotas] = useState('');
   const [error, setError] = useState(''); const [guardando, setGuardando] = useState(false);
   const todos = lista ?? clientes.datos ?? [];
   const choca = ini && fin && ocupado.some((o) => o.fecha_inicio <= fin && ini <= o.fecha_fin);
+  const imp = Math.round(Number(importe || 0) * 100) / 100;
+  const iva = conIva ? Math.round(imp * 16) / 100 : 0;
+  const distinto = equipo.tarifa != null && imp > 0 && imp !== Number(equipo.tarifa);
 
   async function guardar() {
     setError('');
@@ -217,10 +223,11 @@ function NuevaRenta({ equipo, ocupado, onCerrar, onListo }: { equipo: Equipo; oc
     if (!ini || !fin) { setError('Elige las fechas de inicio y fin.'); return; }
     if (fin < ini) { setError('La fecha final es antes de la inicial.'); return; }
     if (!(Number(importe) > 0)) { setError('Captura el importe de la renta.'); return; }
+    if (distinto && !notas.trim()) { setError('El importe es distinto a la tarifa: anota el motivo (descuento u otra cotización).'); return; }
     setGuardando(true);
     const { data, error: e } = await supabase.rpc('crear_renta', {
       p_equipo: equipo.id, p_cliente: cliente, p_inicio: ini, p_fin: fin, p_importe: Number(importe),
-      p_con_credito: credito, p_anticipo: credito ? Number(anticipo || 0) : 0, p_notas: notas.trim() || null,
+      p_con_credito: credito, p_anticipo: credito ? Number(anticipo || 0) : 0, p_notas: notas.trim() || null, p_con_iva: conIva,
     });
     setGuardando(false);
     if (e) { setError(mensajeError(e)); return; }
@@ -233,15 +240,17 @@ function NuevaRenta({ equipo, ocupado, onCerrar, onListo }: { equipo: Equipo; oc
         <div className="campo"><label htmlFor="nr-ini">Inicio</label><input id="nr-ini" type="date" value={ini} min={hoyMx()} onChange={(e) => setIni(e.target.value)} /></div>
         <div className="campo"><label htmlFor="nr-fin">Fin</label><input id="nr-fin" type="date" value={fin} min={ini || hoyMx()} onChange={(e) => setFin(e.target.value)} /></div>
         <div className="campo"><label htmlFor="nr-imp">Importe de la renta</label><input id="nr-imp" type="number" min="0" step="0.01" value={importe} onChange={(e) => setImporte(e.target.value)} />
-          <span className="ayuda">Tarifa pendiente de definir por DRM: se captura en cada renta.</span></div>
+          <span className="ayuda">{equipo.tarifa ? `Tarifa fija: ${pesos(equipo.tarifa)}. Puedes cambiarlo por descuento u otra cotización.` : 'El director aún no pone la tarifa fija: captura el importe.'}</span></div>
       </div>
+      <label className="fila" style={{ gap: 6, marginTop: 10 }}><input type="checkbox" checked={conIva} onChange={(e) => setConIva(e.target.checked)} /> El cliente pide IVA</label>
+      {imp > 0 && <div className="muted" style={{ marginTop: 4 }}>Total: <b>{pesos(imp + iva)}</b>{conIva && ` (${pesos(imp)} + IVA ${pesos(iva)})`}</div>}
       {choca && <div className="alerta-caja roja" style={{ marginTop: 8 }}>El equipo ya está ocupado en parte de esas fechas: elige otras.</div>}
       <label className="fila" style={{ gap: 6, marginTop: 10 }}><input type="checkbox" checked={credito} onChange={(e) => setCredito(e.target.checked)} /> A crédito (requiere RFC y papelería completa)</label>
       {credito && (
         <div className="campo" style={{ maxWidth: 220, marginTop: 6 }}><label htmlFor="nr-ant">Anticipo</label>
           <input id="nr-ant" type="number" min="0" step="0.01" value={anticipo} onChange={(e) => setAnticipo(e.target.value)} /></div>
       )}
-      <div className="campo" style={{ marginTop: 8 }}><label htmlFor="nr-notas">Notas</label><textarea id="nr-notas" rows={2} value={notas} onChange={(e) => setNotas(e.target.value)} /></div>
+      <div className="campo" style={{ marginTop: 8 }}><label htmlFor="nr-notas">{distinto ? 'Motivo del importe distinto a la tarifa' : 'Notas'}</label><textarea id="nr-notas" rows={2} value={notas} onChange={(e) => setNotas(e.target.value)} /></div>
       {error && <div className="errores">{error}</div>}
       <div className="fila" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
         <button className="btn sec" onClick={onCerrar}>Cerrar</button>
@@ -353,7 +362,8 @@ function ConMotivo({ titulo, boton, ayuda, onCerrar, accion }: { titulo: string;
 }
 
 // ---------------- Equipos y componentes (dirección) ----------------
-function Equipos({ equipos, componentes, onCambio }: { equipos: Equipo[]; componentes: Componente[]; onCambio: () => void }) {
+function Equipos({ equipos, componentes, onCambio, esDirector }: { equipos: Equipo[]; componentes: Componente[]; onCambio: () => void; esDirector: boolean }) {
+  const [tarifas, setTarifas] = useState<Record<number, string>>({});
   const [nuevo, setNuevo] = useState({ nombre: '', numero_serie: '', descripcion: '' });
   const [comp, setComp] = useState<Record<number, { nombre: string; cantidad: string }>>({});
   const [error, setError] = useState('');
@@ -389,6 +399,19 @@ function Equipos({ equipos, componentes, onCambio }: { equipos: Equipo[]; compon
             <div className="fila entre">
               <div><b>{e.nombre}</b> {e.numero_serie && <span className="muted">· Serie {e.numero_serie}</span>}{e.descripcion && <div className="muted">{e.descripcion}</div>}</div>
               <span className={`etiqueta ${ESTADO_EQUIPO[e.estado].c}`}>{ESTADO_EQUIPO[e.estado].t}</span>
+            </div>
+            <div className="fila" style={{ alignItems: 'flex-end', marginTop: 8 }}>
+              <div><span className="muted">Tarifa fija de renta:</span> {e.tarifa ? <b>{pesos(e.tarifa)}</b> : <span className="etiqueta pendiente">Pendiente</span>}</div>
+              {esDirector && (
+                <>
+                  <div className="campo" style={{ width: 140 }}><label htmlFor={`tf-${e.id}`}>Nueva tarifa</label>
+                    <input id={`tf-${e.id}`} type="number" min="0" step="0.01" value={tarifas[e.id] ?? ''} onChange={(x) => setTarifas({ ...tarifas, [e.id]: x.target.value })} /></div>
+                  <button className="btn sec" onClick={async () => {
+                    if (await run(supabase.rpc('fijar_tarifa_equipo', { p_equipo: e.id, p_tarifa: Number(tarifas[e.id] || 0) }))) setTarifas({ ...tarifas, [e.id]: '' });
+                  }}>Guardar tarifa</button>
+                </>
+              )}
+              {!esDirector && !e.tarifa && <span className="muted">La pone el director.</span>}
             </div>
             <div className="tabla-caja" style={{ marginTop: 8 }}>
               <table className="tabla">

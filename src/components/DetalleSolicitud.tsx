@@ -79,6 +79,8 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
       </div>
       <div className="fila muted" data-testid="rastro" style={{ gap: 14, flexWrap: 'wrap', marginBottom: 8, fontSize: 13 }}>
         {rastro.map(([que, nombre, cuando]) => <span key={que}>{que}: <b>{nombre ?? '—'}</b>{nombre && cuando ? ` · ${cuando.length > 10 ? fechaHora(cuando) : fecha(cuando)}` : ''}</span>)}
+        {s.pedido_nota && <span>Pago: <b>{s.pedido_nota}</b></span>}
+        {s.estado === 'cancelada' && s.cancelada_motivo && <span>Cancelada: <b>{s.cancelada_motivo}</b></span>}
       </div>
       <div className="rejilla-2">
         <div><div className="muted">Cliente</div><b>{cliente.nombre}</b><div className="muted">{cliente.rfc ?? 'Sin RFC'} · {cliente.telefono}</div><div className="muted">{cliente.direccion}</div></div>
@@ -138,7 +140,11 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
             <button className="btn peligro" disabled={trabajando || !motivo.trim()} onClick={() => accion('cancelar_solicitud', { p_id: s.id, p_motivo: motivo }, 'Solicitud cancelada.')}>Cancelar solicitud</button>
           </>
         )}
-        {s.estado === 'pendiente' && dir && (
+        {s.estado === 'pendiente' && !credito && (rol === 'cobranza' || rol === 'director') && (
+          <button className="btn" disabled={trabajando} onClick={() => accion('aceptar_pedido', { p_id: s.id, p_nota: null }, `Pedido aceptado: ${s.tipo === 'factura' ? 'factura' : 'remisión'} ${s.folio} generada; pasa a almacén.`)}>💵 Aceptar pedido (pago recibido)</button>
+        )}
+        {s.estado === 'pendiente' && !credito && rol === 'gerente_comercial' && <span className="muted">De contado: lo acepta Cobranza al recibir el pago.</span>}
+        {s.estado === 'pendiente' && credito && dir && (
           <button className="btn" disabled={trabajando} onClick={() => accion('autorizar_solicitud', { p_id: s.id }, cirugia ? 'Autorizada: lista para surtir. La factura saldrá con la A8.' : `Autorizada: ${s.tipo === 'factura' ? 'factura' : 'remisión'} ${s.folio} generada.`)}>Autorizar</button>
         )}
         {s.estado === 'autorizada' && almacen && (

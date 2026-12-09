@@ -1,15 +1,17 @@
+import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { supabase, mensajeError } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { q, useCarga } from '../lib/datos';
-import { ESTADO_CRED, fechaHora, pesos } from '../lib/format';
+import { ESTADO_CRED, fecha, fechaHora, pesos } from '../lib/format';
 import { nivelCredito, PLAZO } from '../lib/credito';
-import type { Cliente, Credito, Solicitud, SolicitudItem } from '../lib/types';
+import type { Cliente, Cotizacion, Credito, Perfil, Solicitud, SolicitudItem } from '../lib/types';
 import DetalleSolicitud from '../components/DetalleSolicitud';
 
 /**
- * «Flujo de trabajo» del vendedor: solo créditos en revisión y respuestas con algo faltante o aviso importante.
- * Un «aceptado» normal no aparece aquí (no hay nada que hacer).
+ * «Flujo de trabajo» (vendedora, cobranza, director y gerente): cotizaciones en espera, pedidos de contado por aceptar
+ * (1 semana), créditos por revisar, financiados por autorizar y avisos de crédito para la vendedora.
+ * Un crédito «aceptado» normal no aparece en los avisos de la vendedora (no hay nada que hacer).
  */
 export function visibleEnFlujo(cr: Pick<Credito, 'estado' | 'aviso_importante' | 'vendedor_visto_en' | 'ajuste_en'>): boolean {
   if (cr.estado === 'en_revision') return true;
@@ -18,26 +20,155 @@ export function visibleEnFlujo(cr: Pick<Credito, 'estado' | 'aviso_importante' |
   return cr.estado === 'no_aceptado' || cr.aviso_importante;
 }
 
+const DIA = 86_400_000;
+/** Regla 2026-12-09: el pedido de contado tiene 1 semana desde que se genera; si no, la base lo cancela. */
+export const venceEn = (creado: string) => new Date(new Date(creado).getTime() + 7 * DIA);
+const diasRestantes = (creado: string) => Math.max(0, Math.ceil((venceEn(creado).getTime() - Date.now()) / DIA));
+
 export default function FlujoTrabajo() {
   const { perfil } = useAuth();
+  const rol = perfil!.rol!;
+  const esVend = rol === 'vendedor';
+  const acepta = rol === 'cobranza' || rol === 'director';
+  const dir = rol === 'director' || rol === 'gerente_comercial';
   const { datos, recargar } = useCarga(async () => {
-    const creditos = await q<Credito[]>(supabase.from('creditos').select('*').order('id', { ascending: false }));
-    const vis = creditos.filter(visibleEnFlujo);
-    const ids = vis.map((c) => c.solicitud_id);
-    const [sols, clientes] = await Promise.all([
-      ids.length ? q<Solicitud[]>(supabase.from('solicitudes').select('*').in('id', ids).eq('vendedor_id', perfil!.id)) : Promise.resolve([] as Solicitud[]),
+    await supabase.rpc('cancelar_pedidos_vencidos');   // por si el reloj automático aún no pasa
+    let solQ = supabase.from('solicitudes').select('*').eq('estado', 'pendiente');
+    let cotQ = supabase.from('cotizaciones').select('*').eq('estado', 'en_espera');
+    if (esVend) { solQ = solQ.eq('vendedor_id', perfil!.id); cotQ = cotQ.eq('vendedor_id', perfil!.id); }
+    const hace14 = new Date(Date.now() - 14 * DIA).toISOString();
+    const [creditos, pendientes, vencidas, cots, clientes, perfiles] = await Promise.all([
+      q<Credito[]>(supabase.from('creditos').select('*').order('id', { ascending: false })),
+      q<Solicitud[]>(solQ.order('creado_en')),
+      esVend ? q<Solicitud[]>(supabase.from('solicitudes').select('*').eq('vendedor_id', perfil!.id).eq('estado', 'cancelada')
+        .like('cancelada_motivo', 'Venció%').gte('creado_en', hace14).order('id', { ascending: false })) : Promise.resolve([] as Solicitud[]),
+      rol !== 'cobranza' ? q<Cotizacion[]>(cotQ.order('fecha')) : Promise.resolve([] as Cotizacion[]),
       q<Cliente[]>(supabase.from('clientes').select('*')),
+      q<Pick<Perfil, 'id' | 'nombre' | 'usuario'>[]>(supabase.from('perfiles').select('id, nombre, usuario')),
     ]);
-    return vis.map((cr) => ({ cr, s: sols.find((s) => s.id === cr.solicitud_id), cliente: clientes.find((c) => c.id === cr.cliente_id) }))
-      .filter((x) => x.s) as { cr: Credito; s: Solicitud; cliente?: Cliente }[];
+    const conCredito = new Set(creditos.map((c) => c.solicitud_id));
+    const avisos = esVend ? creditos.filter(visibleEnFlujo) : [];
+    const solsAviso = avisos.length ? await q<Solicitud[]>(supabase.from('solicitudes').select('*').in('id', avisos.map((c) => c.solicitud_id)).eq('vendedor_id', perfil!.id)) : [];
+    return {
+      contado: pendientes.filter((s) => !conCredito.has(s.id)),
+      porAutorizar: pendientes.filter((s) => { const cr = creditos.find((c) => c.solicitud_id === s.id); return cr && (cr.estado === 'aceptado' || (cr.estado === 'aceptado_monto_menor' && cr.ajuste_en)); }),
+      enRevision: creditos.filter((c) => c.estado === 'en_revision'),
+      vencidas, cots, clientes, perfiles,
+      avisos: avisos.map((cr) => ({ cr, s: solsAviso.find((s) => s.id === cr.solicitud_id), cliente: clientes.find((c) => c.id === cr.cliente_id) }))
+        .filter((x) => x.s) as { cr: Credito; s: Solicitud; cliente?: Cliente }[],
+    };
   });
+  const [ver, setVer] = useState<number | null>(null);
   if (!datos) return <div className="cargando">Cargando…</div>;
+  const cli = (id: number) => datos.clientes.find((c) => c.id === id);
+  const quien = (id: string | null) => { const p = datos.perfiles.find((x) => x.id === id); return p ? (p.nombre || p.usuario) : '—'; };
+  const nada = !datos.contado.length && !datos.vencidas.length && !datos.cots.length && !datos.avisos.length && !(dir || acepta ? datos.enRevision.length : 0) && !(dir ? datos.porAutorizar.length : 0);
+
   return (
     <div>
       <h1>Flujo de trabajo</h1>
-      <p className="muted">Tus solicitudes de crédito en revisión y las respuestas de Cobranza que necesitan algo de ti.</p>
-      {datos.length === 0 && <div className="tarjeta muted">Nada pendiente. 🎉</div>}
-      {datos.map((x) => <Aviso key={x.cr.id} cr={x.cr} s={x.s} cliente={x.cliente} onCambio={recargar} />)}
+      <p className="muted">{esVend ? 'Tus cotizaciones y pedidos pendientes de confirmar, y las respuestas de Cobranza que necesitan algo de ti.'
+        : rol === 'cobranza' ? 'Pedidos de contado por aceptar al recibir el pago y créditos por revisar.'
+        : 'Todo lo pendiente de confirmar: cotizaciones, pedidos de contado, créditos y financiados por autorizar.'}</p>
+      {nada && <div className="tarjeta muted">Nada pendiente. 🎉</div>}
+
+      {datos.contado.length > 0 && (
+        <section data-testid="flujo-contado">
+          <h2>{esVend ? 'Pedidos de contado esperando pago' : 'Pedidos de contado por aceptar'}</h2>
+          <p className="muted">Cobranza da «Aceptar pedido» al recibir el dinero y pasa directo a almacén. Si en 1 semana no se acepta, se cancela solo y hay que volver a subir la cotización.</p>
+          {datos.contado.map((s) => <PedidoContado key={s.id} s={s} cliente={cli(s.cliente_id)} vendedora={esVend ? null : quien(s.vendedor_id)} acepta={acepta} onVer={() => setVer(s.id)} onCambio={recargar} />)}
+        </section>
+      )}
+
+      {datos.vencidas.length > 0 && (
+        <section data-testid="flujo-vencidas">
+          <h2>Cancelados por falta de pago</h2>
+          {datos.vencidas.map((s) => (
+            <div key={s.id} className="tarjeta" style={{ borderLeft: '4px solid var(--error)' }}>
+              <b>{s.folio}</b> · {cli(s.cliente_id)?.nombre ?? '—'} · {pesos(s.total)}
+              <div className="muted">Pasó la semana sin pago. Si el cliente sigue interesado, vuelve a subir la cotización.</div>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {datos.cots.length > 0 && (
+        <section data-testid="flujo-cotizaciones">
+          <h2>{esVend ? 'Tus cotizaciones en espera' : 'Cotizaciones en espera'}</h2>
+          <div className="tarjeta tabla-caja">
+            <table className="tabla">
+              <thead><tr><th>Folio</th><th>Cliente</th>{!esVend && <th>Vendedora</th>}<th>Fecha</th><th className="num">Total</th></tr></thead>
+              <tbody>{datos.cots.map((c) => (
+                <tr key={c.id}><td><b>{c.folio}</b></td><td>{cli(c.cliente_id)?.nombre ?? '—'}{cli(c.cliente_id)?.prospecto && <span className="etiqueta en_espera" style={{ marginLeft: 6 }}>Prospecto</span>}</td>
+                  {!esVend && <td>{quien(c.vendedor_id)}</td>}<td>{fecha(c.fecha)}</td><td className="num">{pesos(c.total)}</td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+          {esVend && <p className="muted">Ábrela en Cotizaciones para confirmarla y generar el pedido.</p>}
+        </section>
+      )}
+
+      {(dir || acepta) && datos.enRevision.length > 0 && (
+        <section data-testid="flujo-creditos">
+          <h2>Créditos por revisar</h2>
+          {datos.enRevision.map((cr) => (
+            <div key={cr.id} className="tarjeta fila entre">
+              <div><b>{cli(cr.cliente_id)?.nombre ?? '—'}</b> · financiado {pesos(cr.monto_financiado)} · nivel {cr.nivel}
+                <div className="muted">Desde {fechaHora(cr.creado_en)}{cr.requiere_autorizacion_especial ? ' · requiere autorización especial' : ''}</div></div>
+              <Link className="btn sec chico" to="/cobranza">Revisar en Cobranza</Link>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {dir && datos.porAutorizar.length > 0 && (
+        <section data-testid="flujo-autorizar">
+          <h2>Financiados listos para autorizar</h2>
+          {datos.porAutorizar.map((s) => (
+            <div key={s.id} className="tarjeta fila entre">
+              <div><b>{s.folio}</b> · {cli(s.cliente_id)?.nombre ?? '—'} · {pesos(s.total)}<div className="muted">Crédito aceptado · vendedora {quien(s.vendedor_id)}</div></div>
+              <button className="btn chico" onClick={() => setVer(s.id)}>Ver y autorizar</button>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {datos.avisos.length > 0 && (
+        <section>
+          {(datos.contado.length > 0 || datos.cots.length > 0) && <h2>Créditos</h2>}
+          {datos.avisos.map((x) => <Aviso key={x.cr.id} cr={x.cr} s={x.s} cliente={x.cliente} onCambio={recargar} />)}
+        </section>
+      )}
+      {ver && <DetalleSolicitud id={ver} onCerrar={(c) => { setVer(null); if (c) recargar(); }} />}
+    </div>
+  );
+}
+
+function PedidoContado({ s, cliente, vendedora, acepta, onVer, onCambio }: { s: Solicitud; cliente?: Cliente; vendedora: string | null; acepta: boolean; onVer: () => void; onCambio: () => void }) {
+  const [nota, setNota] = useState('');
+  const [error, setError] = useState('');
+  const [trabajando, setTrabajando] = useState(false);
+  const dias = diasRestantes(s.creado_en);
+  async function aceptar() {
+    setError(''); setTrabajando(true);
+    const { error: e } = await supabase.rpc('aceptar_pedido', { p_id: s.id, p_nota: nota });
+    setTrabajando(false);
+    if (e) { setError(mensajeError(e)); onCambio(); return; }
+    onCambio();
+  }
+  return (
+    <div className="tarjeta" style={{ borderLeft: `4px solid ${dias <= 2 ? 'var(--alerta)' : 'var(--azul-3)'}` }}>
+      <div className="fila entre">
+        <div><b>{s.folio}</b> · {cliente?.nombre ?? '—'}{cliente?.prospecto && <span className="etiqueta en_espera" style={{ marginLeft: 6 }}>Prospecto</span>}
+          <div className="muted">{s.tipo === 'factura' ? 'Factura' : 'Remisión'} de contado · {pesos(s.total)}{vendedora ? ` · ${vendedora}` : ''} · {s.forma_pago ?? ''}</div></div>
+        <span className={`etiqueta ${dias <= 2 ? 'por_vencer' : 'en_espera'}`}>{dias === 0 ? 'Vence hoy' : `Vence en ${dias} día${dias === 1 ? '' : 's'}`} · {fecha(venceEn(s.creado_en).toISOString())}</span>
+      </div>
+      <div className="fila" style={{ marginTop: 8 }}>
+        {acepta && <input className="caja" style={{ flex: 1, minWidth: 200 }} aria-label={`Nota de pago ${s.folio}`} placeholder="Nota del pago (opcional), p. ej. «transferencia recibida»" value={nota} onChange={(e) => setNota(e.target.value)} />}
+        <button className="btn texto chico" onClick={onVer}>Ver solicitud</button>
+        {acepta && <button className="btn" disabled={trabajando} onClick={aceptar}>💵 Aceptar pedido</button>}
+      </div>
+      {error && <div className="errores">{error}</div>}
     </div>
   );
 }

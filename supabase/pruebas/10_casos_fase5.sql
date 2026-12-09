@@ -18,7 +18,7 @@ select (public.crear_solicitud('factura', 'venta_directa', pruebas.cn('Consultor
 select (public.crear_solicitud('factura', 'venta_directa', pruebas.cn('Consultorio Vendedor 2'), null, '[{"codigo":620,"cantidad":3}]', 'PUE', 'G03', '03 Transferencia', false, false, 0)).folio \g /dev/null
 reset role;
 set role authenticated; select pruebas.como('gerente') \g /dev/null
-select count(public.autorizar_solicitud(id)) as autorizadas from public.solicitudes where vendedor_id = pruebas.uid('vendedor2') and estado = 'pendiente';
+select count(pruebas.autorizar(id)) as autorizadas from public.solicitudes where vendedor_id = pruebas.uid('vendedor2') and estado = 'pendiente';
 select (public.cancelar_solicitud((select max(id) from public.solicitudes where vendedor_id = pruebas.uid('vendedor2')), 'Prueba: el cliente se arrepintió')).estado;
 reset role;
 

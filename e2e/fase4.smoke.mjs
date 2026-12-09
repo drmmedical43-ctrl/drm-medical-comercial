@@ -75,7 +75,12 @@ async function sesion(page, rol) {
       if (p('estado')) x = x.filter((c) => `eq.${c.estado}` === p('estado'));
       return send(filtraId(x, 'solicitud_id').filter((c) => !p('id') || filtraId([c]).length));
     }
-    if (t === 'solicitudes') return send(filtraId(sols));
+    if (t === 'solicitudes') {
+      let x = filtraId(sols);
+      for (const k of ['estado', 'vendedor_id']) if (p(k)) x = x.filter((sv) => `eq.${sv[k]}` === p(k));
+      if (p('cancelada_motivo')) x = x.filter((sv) => (sv.cancelada_motivo ?? '').startsWith(p('cancelada_motivo').slice(5, -1)));
+      return send(x);
+    }
     if (t === 'solicitud_items') { const v = p('solicitud_id'); return send(v ? items[v.slice(3)] ?? [] : []); }
     return send([]);
   });

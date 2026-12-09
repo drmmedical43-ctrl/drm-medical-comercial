@@ -16,7 +16,7 @@ export const MENU: ItemMenu[] = [
   { ruta: '/facturas', texto: 'Facturas y remisiones', icono: '🧾', roles: ['vendedor', ...DIR, 'cobranza'] },
   { ruta: '/almacen', texto: 'Almacén', icono: '🏬', roles: ['almacen', ...DIR] },
   { ruta: '/envios', texto: 'Envíos', icono: '🚚', roles: ['vendedor', ...DIR, 'almacen', 'entrega'] },
-  { ruta: '/flujo', texto: 'Flujo de trabajo', icono: '🔔', roles: ['vendedor'] },
+  { ruta: '/flujo', texto: 'Flujo de trabajo', icono: '🔔', roles: ['vendedor', ...DIR, 'cobranza'] },
   { ruta: '/cobranza', texto: 'Cobranza', icono: '💰', roles: [...DIR, 'cobranza'] },
   { ruta: '/renta', texto: 'Renta de equipo', icono: '🗼', roles: ['vendedor', ...DIR, 'almacen', 'entrega'] },
   { ruta: '/usuarios', texto: 'Usuarios', icono: '👥', roles: DIR },

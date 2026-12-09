@@ -19,7 +19,7 @@ set role authenticated; select pruebas.como('cobranza') \g /dev/null
 select (public.decidir_credito(pruebas.cred(), 'aceptado', null, null)).estado \g /dev/null
 reset role;
 set role authenticated; select pruebas.como('gerente') \g /dev/null
-select (public.autorizar_solicitud(pruebas.ult())).estado \g /dev/null
+select (pruebas.autorizar(pruebas.ult())).estado \g /dev/null
 select pruebas.rechazo($$select public.usar_saldo_favor((select id from public.saldos_favor where cliente_id = pruebas.cn('Cirugía Saldo a Favor')), 'aplicacion', 1000, (select id from public.cobranza_cuentas where solicitud_id = pruebas.ult()), 'El cliente pide aplicarlo')$$, 'SF8 gerente_comercial autoriza el uso del saldo a favor');
 reset role;
 set role authenticated; select pruebas.como('vendedor1') \g /dev/null
@@ -53,7 +53,7 @@ set role authenticated; select pruebas.como('vendedor1') \g /dev/null
 select c.financiado_final, c.nivel_final, c.plazo_final from public.cubrir_monto_menor(pruebas.ult(), 21000, null, 'El cliente da $21,000 de anticipo') c;
 reset role;
 set role authenticated; select pruebas.como('gerente') \g /dev/null
-select (public.autorizar_solicitud(pruebas.ult())).estado \g /dev/null
+select (pruebas.autorizar(pruebas.ult())).estado \g /dev/null
 reset role;
 set role authenticated; select pruebas.como('cobranza') \g /dev/null
 select folio, total, anticipo, saldo, plazo_dias from public.v_cobranza_cuentas where solicitud_id = pruebas.ult();
@@ -70,7 +70,7 @@ set role authenticated; select pruebas.como('cobranza') \g /dev/null
 select (public.decidir_credito(pruebas.cred(), 'aceptado', null, null)).estado \g /dev/null
 reset role;
 set role authenticated; select pruebas.como('director') \g /dev/null
-select (public.autorizar_solicitud(pruebas.ult())).estado \g /dev/null
+select (pruebas.autorizar(pruebas.ult())).estado \g /dev/null
 reset role;
 set role authenticated; select pruebas.como('almacen') \g /dev/null
 select public.ajustar_stock(2, (select stock from public.productos where codigo = 2) + 30, 5, 'Reposición de prueba') \g /dev/null

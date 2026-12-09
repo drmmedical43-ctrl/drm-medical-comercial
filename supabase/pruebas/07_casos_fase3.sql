@@ -6,6 +6,16 @@ update public.perfiles set rol = 'entrega', activo = true where usuario = 'entre
 create or replace function pruebas.como(p_usuario text) returns void language plpgsql security definer as $$
 begin perform set_config('request.jwt.claim.sub', (select id::text from public.perfiles where usuario = p_usuario), false); end $$;
 create or replace function pruebas.cli(p_tp text) returns bigint language sql as $$ select id from public.clientes where tipo_persona is not distinct from p_tp order by id limit 1 $$;
+-- Desde el script 22 los pedidos de contado los acepta Cobranza: este ayudante de prueba autoriza como Cobranza
+-- si la solicitud es de contado (las reglas de quién autoriza se prueban en 17_casos_prospectos_contado.sql).
+create or replace function pruebas.autorizar(p_id bigint) returns public.solicitudes language plpgsql as $$
+declare quien text := current_setting('request.jwt.claim.sub', true); r public.solicitudes;
+begin
+  if public.es_contado(p_id) then perform set_config('request.jwt.claim.sub', (select id::text from public.perfiles where usuario = 'cobranza'), false); end if;
+  r := public.autorizar_solicitud(p_id);
+  perform set_config('request.jwt.claim.sub', quien, false);
+  return r;
+end $$;
 grant execute on all functions in schema pruebas to authenticated;
 
 \echo '================ Preparación: existencias (almacén) ================'
@@ -35,7 +45,7 @@ select pruebas.rechazo($$select public.autorizar_solicitud((select id from publi
 reset role;
 set role authenticated; select pruebas.como('gerente') \g /dev/null
 select d.folio, d.tipo, d.subtotal, d.iva, d.total, d.contpaqi_folio, d.contpaqi_uuid
-  from public.autorizar_solicitud((select id from public.solicitudes where folio = 'FACT-0002')) s join public.documentos_venta d on d.solicitud_id = s.id;
+  from pruebas.autorizar((select id from public.solicitudes where folio = 'FACT-0002')) s join public.documentos_venta d on d.solicitud_id = s.id;
 select pruebas.ok((select total = 928 and contpaqi_folio is null and contpaqi_uuid is null from public.documentos_venta where folio = 'FACT-0002'), 'V1 Factura FACT-0002 por $928, folio interno igual a la solicitud y CONTPAQi en nulo');
 reset role;
 set role authenticated; select pruebas.como('almacen') \g /dev/null
@@ -64,7 +74,7 @@ select pruebas.rechazo($$select public.crear_solicitud('factura','venta_directa'
 select folio, total from public.crear_solicitud('remision','venta_directa', pruebas.cli(null), null, '[{"codigo":102,"cantidad":1}]', 'Contado', null, 'Efectivo', false, false, 0);
 reset role;
 set role authenticated; select pruebas.como('director') \g /dev/null
-select d.folio, d.tipo, d.iva, d.total from public.autorizar_solicitud((select max(id) from public.solicitudes)) s join public.documentos_venta d on d.solicitud_id = s.id;
+select d.folio, d.tipo, d.iva, d.total from pruebas.autorizar((select max(id) from public.solicitudes)) s join public.documentos_venta d on d.solicitud_id = s.id;
 select pruebas.ok((select tipo = 'remision' and iva = 0 and total = 950 from public.documentos_venta order by id desc limit 1), 'RM2 Remisión REM- sin IVA: código 102 a $950');
 reset role;
 
@@ -81,7 +91,7 @@ set role authenticated; select pruebas.como('cobranza') \g /dev/null
 select public.decidir_credito((select id from public.creditos where solicitud_id = (select max(id) from public.solicitudes)), 'aceptado', null, 'Aceptado') \g /dev/null
 reset role;
 set role authenticated; select pruebas.como('gerente') \g /dev/null
-select (public.autorizar_solicitud((select max(id) from public.solicitudes))).estado;
+select (pruebas.autorizar((select max(id) from public.solicitudes))).estado;
 reset role;
 set role authenticated; select pruebas.como('cobranza') \g /dev/null
 select folio, total, anticipo, saldo, plazo_dias, estado, fecha_inicio from public.v_cobranza_cuentas;
@@ -95,7 +105,7 @@ select s.folio, s.flujo, s.fecha_procedimiento, s.total as estimado from public.
   'PPD','G03','99 Por definir', false, false, 0, date '2026-12-15', 'Colecistectomía, Hospital de prueba') s;
 reset role;
 set role authenticated; select pruebas.como('director') \g /dev/null
-select (public.autorizar_solicitud((select max(id) from public.solicitudes))).estado;
+select (pruebas.autorizar((select max(id) from public.solicitudes))).estado;
 select pruebas.ok(not exists (select 1 from public.documentos_venta where solicitud_id = (select max(id) from public.solicitudes)), 'P1 Cirugía autorizada: todavía sin factura (llega con la A8)');
 reset role;
 set role authenticated; select pruebas.como('almacen') \g /dev/null
@@ -128,7 +138,7 @@ set role authenticated; select pruebas.como('cobranza') \g /dev/null
 select public.decidir_credito((select id from public.creditos where solicitud_id = (select max(id) from public.solicitudes)), 'aceptado', null, null) \g /dev/null
 reset role;
 set role authenticated; select pruebas.como('director') \g /dev/null
-select (public.autorizar_solicitud((select max(id) from public.solicitudes))).estado \g /dev/null
+select (pruebas.autorizar((select max(id) from public.solicitudes))).estado \g /dev/null
 reset role;
 set role authenticated; select pruebas.como('cobranza') \g /dev/null
 select folio, total, saldo, estado, alerta_por_vencer, alerta_vencida, alerta_extrema from public.v_cobranza_cuentas where provisional;

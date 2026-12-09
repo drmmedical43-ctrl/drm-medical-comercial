@@ -27,6 +27,7 @@ export default function ClientePicker({ clientes, valor, onCambio, onNuevo, bloq
             {sel.direccion_fiscal && <div className="muted">Dirección fiscal: {sel.direccion_fiscal}</div>}
           </div>
           <div className="fila">
+            {sel.prospecto && <span className="etiqueta en_espera">Prospecto</span>}
             {!puedeFacturar(sel) && <span className="etiqueta remision">Sin datos fiscales</span>}
             {!bloqueado && <button className="btn sec chico" onClick={() => onCambio(0)}>Cambiar cliente</button>}
           </div>

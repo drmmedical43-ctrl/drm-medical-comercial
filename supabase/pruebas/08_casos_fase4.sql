@@ -63,7 +63,7 @@ select pruebas.ok((select s.total = 2436 and s.monto_financiado = 2000 and not e
                   'R2-4 Caso v10: $2,436 con anticipo $436 → financiado $2,000 = contado (confirmado 2026-12-08)');
 reset role;
 set role authenticated; select pruebas.como('gerente') \g /dev/null
-select (public.autorizar_solicitud(pruebas.ult())).estado \g /dev/null
+select (pruebas.autorizar(pruebas.ult())).estado \g /dev/null
 select pruebas.ok(not exists (select 1 from public.cobranza_cuentas where solicitud_id = pruebas.ult()), 'R2-5 El caso v10 de $2,000 financiado no abre cuenta en Cobranza');
 reset role;
 
@@ -82,7 +82,7 @@ select pruebas.rechazo($$select public.decidir_credito((select c.id from public.
 reset role;
 set role authenticated; select pruebas.como('gerente') \g /dev/null
 select pruebas.rechazo($$select public.autorizar_solicitud((select c.solicitud_id from public.creditos c join public.solicitudes s on s.id = c.solicitud_id where s.cliente_id = pruebas.cn('Clínica R2') order by c.id limit 1))$$, 'CN5 Autorizar con crédito no aceptado');
-select (public.autorizar_solicitud((select c.solicitud_id from public.creditos c join public.solicitudes s on s.id = c.solicitud_id where s.cliente_id = pruebas.cn('Clínica R2') order by c.id desc limit 1))).estado \g /dev/null
+select (pruebas.autorizar((select c.solicitud_id from public.creditos c join public.solicitudes s on s.id = c.solicitud_id where s.cliente_id = pruebas.cn('Clínica R2') order by c.id desc limit 1))).estado \g /dev/null
 reset role;
 set role authenticated; select pruebas.como('vendedor1') \g /dev/null
 -- «Flujo de trabajo» del vendedor: ve en revisión y las respuestas con algo faltante o aviso importante
@@ -128,7 +128,7 @@ set role authenticated; select pruebas.como('cobranza') \g /dev/null
 select (public.decidir_credito(pruebas.cred(), 'aceptado', null, null)).estado \g /dev/null
 reset role;
 set role authenticated; select pruebas.como('director') \g /dev/null
-select (public.autorizar_solicitud(pruebas.ult())).estado \g /dev/null
+select (pruebas.autorizar(pruebas.ult())).estado \g /dev/null
 reset role;
 set role authenticated; select pruebas.como('vendedor1') \g /dev/null
 select s.folio, s.total, c.monto_financiado, c.nivel, c.saldo_abierto_al_solicitar, c.requiere_autorizacion_especial
@@ -152,7 +152,7 @@ select pruebas.ok((select count(*) = 1 from public.bitacora b where b.accion = '
                      and b.rol = 'cobranza' and b.motivo like 'Cliente con 5 años%' and (b.datos ->> 'saldo_abierto')::numeric = 69600 and (b.datos ->> 'monto_financiado')::numeric = 20000),
                   'R3-6 Bitácora: quién (Cobranza), cuándo, motivo, saldo abierto $69,600 y monto $20,000');
 set role authenticated; select pruebas.como('gerente') \g /dev/null
-select (public.autorizar_solicitud(pruebas.ult())).estado as sigue_su_flujo;
+select (pruebas.autorizar(pruebas.ult())).estado as sigue_su_flujo;
 select pruebas.ok((select estado = 'autorizada' from public.solicitudes where id = pruebas.ult()), 'R3-7 Con la autorización especial la solicitud sigue su flujo (autorizada y con cuenta)');
 reset role;
 
@@ -221,7 +221,7 @@ select pruebas.ok((select s.anticipo = 8000 and s.monto_financiado = 22000 and c
 select pruebas.rechazo($$select public.cubrir_monto_menor(pruebas.ult(), 9000, null, 'otra vez')$$, 'MM6 Cubrir dos veces');
 reset role;
 set role authenticated; select pruebas.como('gerente') \g /dev/null
-select (public.autorizar_solicitud(pruebas.ult())).estado \g /dev/null
+select (pruebas.autorizar(pruebas.ult())).estado \g /dev/null
 reset role;
 set role authenticated; select pruebas.como('cobranza') \g /dev/null
 select folio, total, anticipo, saldo, plazo_dias from public.v_cobranza_cuentas where solicitud_id = pruebas.ult();
@@ -255,7 +255,7 @@ set role authenticated; select pruebas.como('cobranza') \g /dev/null
 select (public.decidir_credito(pruebas.cred(), 'aceptado', null, null)).estado \g /dev/null
 reset role;
 set role authenticated; select pruebas.como('director') \g /dev/null
-select (public.autorizar_solicitud(pruebas.ult())).estado \g /dev/null
+select (pruebas.autorizar(pruebas.ult())).estado \g /dev/null
 reset role;
 set role authenticated; select pruebas.como('almacen') \g /dev/null
 select public.ajustar_stock(2, (select stock from public.productos where codigo = 2) + 10, 5, 'Reposición de prueba') \g /dev/null

@@ -22,12 +22,14 @@ export default function Clientes() {
   const [detalle, setDetalle] = useState<Cliente | null>(null);
   const [msg, setMsg] = useState('');
   const [eliminar, setEliminar] = useState<Cliente | null>(null);
+  const [verProspectos, setVerProspectos] = useState(false);
+  const veProspectos = dir || perfil?.rol === 'vendedor';
 
   const filas = useMemo(() => {
     if (!datos) return [];
     const t = busca.toLowerCase();
-    return datos.clientes.filter((c) => !t || c.nombre.toLowerCase().includes(t) || (c.rfc ?? '').toLowerCase().includes(t) || c.telefono.includes(t));
-  }, [datos, busca]);
+    return datos.clientes.filter((c) => (c.prospecto ?? false) === verProspectos).filter((c) => !t || c.nombre.toLowerCase().includes(t) || (c.rfc ?? '').toLowerCase().includes(t) || c.telefono.includes(t));
+  }, [datos, busca, verProspectos]);
 
   if (cargando || !datos) return <div className="cargando">Cargando clientes…</div>;
   const vendedor = (id: string | null) => datos.perfiles.find((p) => p.id === id);
@@ -42,12 +44,19 @@ export default function Clientes() {
     <div>
       <div className="fila entre"><h1>Clientes</h1>{puedeEditar && <button className="btn" onClick={() => setEditar('nuevo')}>+ Nuevo cliente</button>}</div>
       {msg && <div className="exito">{msg}</div>}
+      {veProspectos && (
+        <div className="segmentos" style={{ marginBottom: 8 }}>
+          <button className={!verProspectos ? 'activo' : ''} onClick={() => setVerProspectos(false)}>Clientes ({datos.clientes.filter((c) => !c.prospecto).length})</button>
+          <button className={verProspectos ? 'activo' : ''} onClick={() => setVerProspectos(true)}>Prospectos ({datos.clientes.filter((c) => c.prospecto).length})</button>
+        </div>
+      )}
+      {verProspectos && <p className="muted">Prospectos: clientes con cotización que aún no tienen un pedido confirmado. Pasan a Clientes cuando Cobranza acepta su pedido de contado o se autoriza uno financiado.</p>}
       <div className="tarjeta"><input className="caja" placeholder="Buscar por nombre, RFC o teléfono…" value={busca} onChange={(e) => setBusca(e.target.value)} /></div>
       <div className="tarjeta tabla-caja">
         <table className="tabla">
           <thead><tr><th>Nombre</th><th>RFC</th><th>Teléfono</th><th>Venta</th>{dir && <th>Vendedor</th>}</tr></thead>
           <tbody>
-            {filas.length === 0 && <tr><td colSpan={5} className="muted">Sin clientes.</td></tr>}
+            {filas.length === 0 && <tr><td colSpan={5} className="muted">{verProspectos ? 'Sin prospectos.' : 'Sin clientes.'}</td></tr>}
             {filas.map((c) => {
               const v = vendedor(c.vendedor_id);
               return (

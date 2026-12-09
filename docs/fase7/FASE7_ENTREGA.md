@@ -114,3 +114,21 @@ Cada solicitud muestra quién vendió, autorizó, sacó de almacén y entregó. 
 5. Vercel redepliega solo al subir a main.
 
 Pruebas: `e2e/usuarios.smoke.mjs` 17/17; `15_casos_clientes_operacion.sql` 14/14; base 311 + 14; pantallas 141 + 17; vitest 29/29.
+
+## Ajuste: eliminar clientes, prospectos y pedidos de contado (2026-12-09)
+
+- **Eliminar cliente (script 21):** solo el director, con nota obligatoria (bitácora con copia de los datos). Si el cliente tiene
+  solicitudes, facturas/remisiones, créditos, cuentas, saldos a favor o rentas, la base no lo deja borrar.
+- **Prospectos (script 22):** todo cliente nuevo nace como prospecto; solo lo ve su vendedora (pestaña Prospectos) y dirección.
+  Pasa a Clientes cuando se autoriza un pedido suyo (contado aceptado por Cobranza o financiado autorizado) o sale una renta.
+  Si la cotización se cancela o vence, sigue como prospecto. La app no puede cambiar ese dato.
+- **Pedido de contado:** la vendedora genera la solicitud y aparece en Flujo de trabajo. Cobranza (o el director) da «Aceptar pedido»
+  al recibir el pago (con nota opcional): reemplaza la autorización de director/gerente y pasa directo a almacén. Si en 7 días
+  no se acepta, la base cancela la solicitud y su cotización (reloj `drm-pedidos-vencidos` cada hora y al abrir Flujo de trabajo).
+- **Financiado:** sin cambios (cobranza/director deciden el crédito; director o gerente autorizan).
+- **Flujo de trabajo:** vendedora (cotizaciones en espera, pedidos de contado con días restantes, cancelados por falta de pago,
+  avisos de crédito), cobranza (pedidos por aceptar, créditos por revisar), director y gerente (todo lo anterior más financiados
+  listos para autorizar).
+
+Pasos: SQL Editor → correr `21_eliminar_cliente.sql` (si no se ha corrido) y `22_prospectos_pedidos_contado.sql`.
+Pruebas: base 16_casos_eliminar_cliente (10) y 17_casos_prospectos_contado (15); pantallas e2e/flujo.smoke.mjs (20).

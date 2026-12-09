@@ -153,3 +153,9 @@ Pruebas: 18_casos_cadena_stock (18), e2e/cadena.smoke.mjs (9).
   siendo de dirección.
 - La carga inicial del catálogo se entrega aparte (trae costos, no va al repo): usa `importar_productos` a nombre del director.
 Pruebas: 19_casos_importar_stock (13), e2e/stock.smoke.mjs (8), vitest importarStock (3).
+
+## Ajuste: PDF, facturar desde cotización, nota del vendedor (script 25)
+- Cotización / solicitud: «Compartir PDF» y «Descargar PDF» (el cliente lo abre como PDF). El correo indica que el PDF va adjunto.
+- Facturación muestra «Cotizaciones confirmadas por facturar»: solo las confirmadas que aún no tienen solicitud, para no duplicar facturas. «Facturar» abre la solicitud ya cargada.
+- Cantidades vacías con «1» de ejemplo; no se guarda un renglón en 0.
+- «Nota para cobranza» del vendedor en la solicitud (script `25_nota_vendedor.sql`, correr después del 24).

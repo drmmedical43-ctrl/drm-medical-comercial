@@ -75,3 +75,10 @@ export function textoCotizacion(c: CotizacionCorreo): string {
   const l = c.productos.map((p) => `- ${p.descripcion}: ${p.cantidad} x ${pesos(p.precio)}`).join('\n');
   return `Hola, ${c.cliente}.\n\nLe compartimos su cotización ${c.folio}.\n\n${l}\n\nTotal MXN: ${pesos(c.total)}\n\nDRM Medical`;
 }
+
+/** Gmail si se pide o si están sus secretos; si no, Resend. */
+export function elegirProveedor(forzado: string | undefined, hayGmail: boolean): 'gmail' | 'resend' {
+  const f = String(forzado ?? '').trim().toLowerCase();
+  if (f === 'gmail' || f === 'resend') return f;
+  return hayGmail ? 'gmail' : 'resend';
+}

@@ -1,6 +1,11 @@
-// Supabase Edge Function «enviar-cotizacion»: envía una cotización por correo con Resend.
-// La llave de Resend vive SOLO como secreto de Supabase (RESEND_API_KEY); nunca en el código ni en la app.
-// Secretos:
+// Supabase Edge Function «enviar-cotizacion»: envía una cotización por correo con Gmail (gratis) o con Resend.
+// Las claves viven SOLO como secretos de Supabase; nunca en el código ni en la app.
+// Secretos para Gmail (se usa Gmail si están los dos):
+//   GMAIL_USUARIO          la cuenta de Gmail que envía, p. ej. drmmedical@gmail.com.
+//   GMAIL_APP_PASSWORD     «contraseña de aplicación» de esa cuenta (16 letras; requiere verificación en 2 pasos).
+//   CORREO_NOMBRE          opcional, el nombre que ve el cliente (por omisión «DRM Medical»).
+//   CORREO_PROVEEDOR       opcional, «gmail» o «resend» para forzar uno.
+// Secretos para Resend:
 //   RESEND_API_KEY         la llave de Resend (obligatoria).
 //   RESEND_MODO            «prueba» (o vacío) o «produccion».
 //   RESEND_CORREO_PRUEBA   en modo prueba, el ÚNICO correo al que se envía (el registrado en Resend).
@@ -9,8 +14,9 @@
 // Revisa la sesión, que quien envía pueda ver la cotización y que los datos coincidan con la base;
 // después envía y deja en bitácora quién, a qué correo, fecha y hora, y si Resend respondió éxito o error.
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import nodemailer from 'npm:nodemailer@6.9.16';
 import {
-  REMITENTE_PRUEBA, asunto, correoValido, htmlCotizacion, normaliza, revisarCoincidencia, revisarModoPrueba, textoCotizacion,
+  REMITENTE_PRUEBA, asunto, correoValido, elegirProveedor, htmlCotizacion, normaliza, revisarCoincidencia, revisarModoPrueba, textoCotizacion,
   type CotizacionCorreo,
 } from './correo.ts';
 
@@ -41,10 +47,35 @@ Deno.serve(async (req) => {
     const registra = (exito: boolean, detalle: string, datos: Record<string, unknown> = {}) =>
       admin.rpc('registrar_envio_cotizacion', { p_usuario: usuario, p_id: id, p_correo: correo, p_exito: exito, p_detalle: detalle, p_datos: datos });
 
-    const modo = (Deno.env.get('RESEND_MODO') ?? 'prueba').trim().toLowerCase() === 'produccion' ? 'produccion' : 'prueba';
+    // Proveedor: Gmail (gratis, sale de una cuenta de Gmail) si están sus secretos; si no, Resend.
+    const gmailUsuario = (Deno.env.get('GMAIL_USUARIO') ?? '').trim();
+    const gmailClave = (Deno.env.get('GMAIL_APP_PASSWORD') ?? '').replace(/\s+/g, '');
+    const proveedor = elegirProveedor(Deno.env.get('CORREO_PROVEEDOR'), !!gmailUsuario && !!gmailClave);
+    const modo = proveedor === 'gmail' || (Deno.env.get('RESEND_MODO') ?? 'prueba').trim().toLowerCase() === 'produccion' ? 'produccion' : 'prueba';
     const falla = revisarCoincidencia({ ...cuerpo, correo }, cot)
       ?? revisarModoPrueba(modo, correo, normaliza(Deno.env.get('RESEND_CORREO_PRUEBA')));
-    if (falla) { await registra(false, falla, { modo }); return responde({ error: falla }, 400); }
+    if (falla) { await registra(false, falla, { modo, proveedor }); return responde({ error: falla }, 400); }
+
+    if (proveedor === 'gmail') {
+      if (!gmailUsuario || !gmailClave) {
+        const m = 'Faltan los secretos GMAIL_USUARIO y GMAIL_APP_PASSWORD.';
+        await registra(false, m, { proveedor }); return responde({ error: m }, 500);
+      }
+      try {
+        // Puerto 465 (SSL): Supabase bloquea 25 y 587 en las Edge Functions.
+        const t = nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: { user: gmailUsuario, pass: gmailClave } });
+        const info = await t.sendMail({
+          from: `"${(Deno.env.get('CORREO_NOMBRE') ?? 'DRM Medical').replace(/"/g, '')}" <${gmailUsuario}>`,
+          to: correo, subject: asunto(cot), html: htmlCotizacion(cot), text: textoCotizacion(cot),
+        });
+        await registra(true, `Gmail ${info.messageId ?? ''}`.trim(), { proveedor, modo });
+        return responde({ ok: true, id: info.messageId ?? null, correo, modo, proveedor });
+      } catch (e) {
+        const detalle = `Gmail: ${(e as Error).message}`;
+        await registra(false, detalle, { proveedor });
+        return responde({ error: `No se envió. ${detalle}` }, 502);
+      }
+    }
 
     const llave = Deno.env.get('RESEND_API_KEY');
     if (!llave) { await registra(false, 'Falta el secreto RESEND_API_KEY.', { modo }); return responde({ error: 'Falta el secreto RESEND_API_KEY.' }, 500); }
@@ -63,7 +94,7 @@ Deno.serve(async (req) => {
       return responde({ error: `No se envió. ${detalle}` }, 502);
     }
     await registra(true, `Resend id ${res.id}`, { modo, resend_id: res.id });
-    return responde({ ok: true, id: res.id, correo, modo });
+    return responde({ ok: true, id: res.id, correo, modo, proveedor });
   } catch (e) {
     return responde({ error: (e as Error).message }, 500);
   }

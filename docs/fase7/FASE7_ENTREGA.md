@@ -174,3 +174,9 @@ Pruebas: 19_casos_importar_stock (13), e2e/stock.smoke.mjs (8), vitest importarS
 - «Pago a 15 días (sin financiamiento)»: la vendedora lo marca al generar un pedido de contado; Cobranza (o el director) lo acepta en Flujo de trabajo › «Aceptar con pago a 15 días» sin recibir el pago. Pasa a almacén y se abre una cuenta a 15 días en Cobranza (corre desde la entrega). Queda en bitácora. Sin monto máximo.
 - El alta de cliente dice «Celular (WhatsApp) *» (ya era obligatorio, 10 dígitos).
 - Correr `27_papeleria_factura_pago15.sql` después del 26.
+
+### Enviar con Gmail (gratis, sin dominio)
+- En la cuenta de Gmail que enviará: activar Verificación en 2 pasos y crear una «Contraseña de aplicación» (myaccount.google.com/apppasswords).
+- Secretos en Supabase: `GMAIL_USUARIO` (la cuenta) y `GMAIL_APP_PASSWORD` (las 16 letras). Opcional `CORREO_NOMBRE`.
+- Con esos dos secretos la función envía por Gmail directo al cliente (puerto 465; Supabase bloquea 25 y 587). Límite de Gmail: unos 500 destinatarios al día.
+- Volver a publicar `enviar-cotizacion` con el archivo nuevo.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { htmlCotizacion, revisarCoincidencia, revisarModoPrueba, REMITENTE_PRUEBA } from '../../supabase/functions/enviar-cotizacion/correo';
+import { elegirProveedor, htmlCotizacion, revisarCoincidencia, revisarModoPrueba, REMITENTE_PRUEBA } from '../../supabase/functions/enviar-cotizacion/correo';
 
 const base = { folio: 'COT-0007', cliente: 'Hospital <Sur>', correo: 'compras@hospital.mx', total: 1160, subtotal: 1000, iva: 160,
   productos: [{ descripcion: 'Gasa', cantidad: 10, precio: 100, importe: 1000 }] };
@@ -19,6 +19,12 @@ describe('enviar-cotizacion', () => {
     expect(revisarModoPrueba('prueba', 'yo@gmail.com', '')).toMatch(/RESEND_CORREO_PRUEBA/);
     expect(revisarModoPrueba('produccion', 'compras@hospital.mx', '')).toBeNull();
     expect(REMITENTE_PRUEBA).toContain('onboarding@resend.dev');
+  });
+  it('usa Gmail si están sus secretos, si no Resend', () => {
+    expect(elegirProveedor(undefined, true)).toBe('gmail');
+    expect(elegirProveedor('', false)).toBe('resend');
+    expect(elegirProveedor('resend', true)).toBe('resend');
+    expect(elegirProveedor('GMAIL', false)).toBe('gmail');
   });
   it('el correo lleva productos, cantidades, precios y total, y escapa HTML', () => {
     const h = htmlCotizacion(base);

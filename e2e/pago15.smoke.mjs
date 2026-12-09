@@ -2,9 +2,11 @@
 // Uso: PW=<ruta playwright> node e2e/pago15.smoke.mjs <url> <carpeta-capturas>
 const { chromium } = await import(process.env.PW ?? 'playwright');
 const [, , BASE, OUT] = process.argv;
-const U = { vendedor: '00000000-0000-0000-0000-0000000000b1', cobranza: '00000000-0000-0000-0000-0000000000c1' };
+const U = { vendedor: '00000000-0000-0000-0000-0000000000b1', cobranza: '00000000-0000-0000-0000-0000000000c1', director: '00000000-0000-0000-0000-0000000000d1' };
 const perfiles = [{ id: U.vendedor, nombre: 'Ana Vendedora', usuario: 'vendedor', rol: 'vendedor', activo: true, creado_en: '2026-12-01' },
-  { id: U.cobranza, nombre: 'Cobranza', usuario: 'cobranza', rol: 'cobranza', activo: true, creado_en: '2026-12-01' }];
+  { id: U.cobranza, nombre: 'Cobranza', usuario: 'cobranza', rol: 'cobranza', activo: true, creado_en: '2026-12-01' },
+  { id: U.director, nombre: 'Director', usuario: 'director', rol: 'director', activo: true, creado_en: '2026-12-01' }];
+let solActual = null;
 const hace = (d) => new Date(Date.now() - d * 86_400_000).toISOString();
 const cli = (o) => ({ tipo_persona: 'PM', telefono: '6697770001', correo: null, direccion: 'Calle 1', rfc: 'CNP800101AB1', direccion_fiscal: 'Calle 1', vendedor_id: U.vendedor, activo: true, creado_en: hace(1), ...o });
 const clientes = [cli({ id: 1, nombre: 'Clínica Nueva', prospecto: true }), cli({ id: 2, nombre: 'Hospital Antiguo', prospecto: false, rfc: 'HAN800101AB1' })];
@@ -33,7 +35,7 @@ async function sesion(page, rol) {
     if (t === 'perfiles') return send(p('id') ? perfiles.filter((x) => x.id === uid) : perfiles);
     if (t === 'clientes') return send(clientes);
     if (t === 'productos') return send(productos);
-    if (t === 'solicitudes') return send(p('id') ? [{ ...sol, id: 41, folio: 'FACT-0041' }] : [sol]);
+    if (t === 'solicitudes') return send(solActual ? [solActual] : p('id') ? [{ ...sol, id: 41, folio: 'FACT-0041' }] : [sol]);
     return send([]);
   });
   const ses = { access_token: 'x', refresh_token: 'x', token_type: 'bearer', expires_in: 360000, expires_at: Math.floor(Date.now() / 1000) + 360000, user: { id: uid, aud: 'authenticated', role: 'authenticated', email: rol + '@prueba.mx' } };
@@ -93,6 +95,32 @@ async function sesion(page, rol) {
   await page.goto(BASE + '/clientes');
   await page.getByRole('button', { name: /Nuevo cliente/ }).first().click();
   ok(await page.getByText('Celular (WhatsApp) *').count() === 1, 'El alta de cliente pide «Celular (WhatsApp)» obligatorio');
+  await page.close();
+}
+{
+  solActual = { ...sol, id: 50, folio: 'FACT-0050', estado: 'cancelada', cancelada_motivo: 'Prueba', pago_15_dias: false };
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const log = await sesion(page, 'director');
+  page.on('dialog', (d) => d.accept());
+  await page.goto(BASE + '/solicitudes');
+  await page.getByText('FACT-0050').first().click();
+  const b = page.getByRole('button', { name: '🗑 Eliminar solicitud' });
+  await b.waitFor();
+  ok(await b.isDisabled(), 'Director: «Eliminar solicitud» en una cancelada, pide nota primero');
+  await page.getByLabel('Nota para eliminar').fill('Era de prueba');
+  await page.screenshot({ path: `${OUT}/P3_eliminar.png` });
+  await b.click(); await page.waitForTimeout(400);
+  const e = log.find((x) => x.t === 'eliminar_solicitud');
+  ok(e && e.b.p_id === 50 && e.b.p_motivo === 'Era de prueba', 'Elimina con la nota');
+  await page.close();
+}
+{
+  solActual = { ...sol, id: 51, folio: 'FACT-0051', estado: 'cancelada', cancelada_motivo: 'Prueba', pago_15_dias: false };
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await sesion(page, 'vendedor');
+  await page.goto(BASE + '/solicitudes');
+  await page.getByText('FACT-0051').first().click(); await page.waitForTimeout(500);
+  ok(await page.getByRole('button', { name: '🗑 Eliminar solicitud' }).count() === 0, 'La vendedora no ve «Eliminar»');
   await page.close();
 }
 await browser.close();

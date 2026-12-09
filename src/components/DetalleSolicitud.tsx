@@ -50,6 +50,14 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
     if (e) { setError(mensajeError(e)); return; }
     setMsg(ok); setCambio(true); setMotivo(''); recargar();
   }
+  async function eliminar() {
+    if (!window.confirm(`¿Eliminar ${s.folio} para siempre? Se borra también su factura o remisión cancelada.`)) return;
+    setError(''); setMsg(''); setTrabajando(true);
+    const { error: e } = await supabase.rpc('eliminar_solicitud', { p_id: s.id, p_motivo: motivo });
+    setTrabajando(false);
+    if (e) { setError(mensajeError(e)); return; }
+    onCerrar(true);
+  }
   async function verFoto(path: string) {
     const { data, error: e } = await supabase.storage.from('evidencias').createSignedUrl(path, 60);
     if (e || !data) { setError(mensajeError(e)); return; }
@@ -140,6 +148,12 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
           <>
             <input className="caja" style={{ maxWidth: 240 }} placeholder="Motivo de cancelación" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
             <button className="btn peligro" disabled={trabajando || !motivo.trim()} onClick={() => accion('cancelar_solicitud', { p_id: s.id, p_motivo: motivo }, 'Solicitud cancelada.')}>Cancelar solicitud</button>
+          </>
+        )}
+        {s.estado === 'cancelada' && rol === 'director' && (
+          <>
+            <input className="caja" style={{ maxWidth: 260 }} aria-label="Nota para eliminar" placeholder="Nota: por qué se elimina (p. ej. prueba)" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+            <button className="btn peligro" disabled={trabajando || !motivo.trim()} onClick={eliminar}>🗑 Eliminar solicitud</button>
           </>
         )}
         {s.estado === 'pendiente' && !credito && (rol === 'cobranza' || rol === 'director') && (

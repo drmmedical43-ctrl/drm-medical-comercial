@@ -172,3 +172,8 @@ Pruebas: 19_casos_importar_stock (13), e2e/stock.smoke.mjs (8), vitest importarS
 - «Pago a 15 días (sin financiamiento)»: la vendedora lo marca al generar un pedido de contado; Cobranza (o el director) lo acepta en Flujo de trabajo › «Aceptar con pago a 15 días» sin recibir el pago. Pasa a almacén y se abre una cuenta a 15 días en Cobranza (corre desde la entrega). Queda en bitácora. Sin monto máximo.
 - El alta de cliente dice «Celular (WhatsApp) *» (ya era obligatorio, 10 dígitos).
 - Correr `27_papeleria_factura_pago15.sql` después del 26.
+
+## Ajuste: el director elimina solicitudes canceladas (script 28)
+- En el detalle de una solicitud **cancelada**, el director ve «🗑 Eliminar solicitud» (pide nota). Se borran sus renglones, su factura o remisión cancelada, su crédito y su cuenta. La bitácora guarda la nota y una copia.
+- No se elimina si tuvo envío, pagos, saldo a favor o re-utilización. Si venía de una cotización confirmada, esa cotización vuelve a «por facturar».
+- Correr `28_eliminar_solicitud.sql` después del 27.

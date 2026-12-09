@@ -12,6 +12,7 @@ import SelectorProductos from '../components/SelectorProductos';
 import Renglones from '../components/Renglones';
 import ClientePicker from '../components/ClientePicker';
 import DetalleSolicitud from '../components/DetalleSolicitud';
+import Expediente from '../components/Expediente';
 
 export function ListaSolicitudes({ soloCirugia }: { soloCirugia?: boolean }) {
   const { perfil } = useAuth();
@@ -97,6 +98,7 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
   const [flujo, setFlujo] = useState<'venta_directa' | 'cirugia_programada'>(cirugia ? 'cirugia_programada' : 'venta_directa');
   const [renglones, setRenglones] = useState<RenglonSol[]>([]);
   const [nota, setNota] = useState('');
+  const [pago15, setPago15] = useState(false);
   const [cot, setCot] = useState<Cotizacion | null>(null);
   const [pago, setPago] = useState({ metodo: '', uso: 'G03 Gastos en general', forma: '' });
   const [credito, setCredito] = useState(false);
@@ -128,7 +130,8 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
   const nivel = nivelCredito(financiado);
   useEffect(() => { if (cliente && !puedeFacturar(cliente)) { setTipo('remision'); setFlujo('venta_directa'); setCredito(false); } }, [cliente]);
   useEffect(() => { if (tipo === 'remision') { setCredito(false); setFlujo('venta_directa'); } }, [tipo]);
-  useEffect(() => { if (!credito) { setConAnticipo(false); setAnticipo(''); } }, [credito]);
+  useEffect(() => { if (!credito) { setConAnticipo(false); setAnticipo(''); } else setPago15(false); }, [credito]);
+  const pideP = tipo === 'factura' && !!cliente?.prospecto;
 
   const resumen = useMemo(() => {
     if (!credito) return null;
@@ -156,6 +159,10 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
       p_fecha_procedimiento: flujo === 'cirugia_programada' ? proc.fecha : null, p_notas_procedimiento: proc.notas || null,
     });
     if (e) { setGuardando(false); return setError(mensajeError(e)); }
+    if (pago15) {
+      const { error: ep } = await supabase.rpc('pedir_pago_15_dias', { p_id: (data as Solicitud).id, p_si: true });
+      if (ep) { setGuardando(false); return setError(`La solicitud se guardó, pero no el pago a 15 días: ${mensajeError(ep)}`); }
+    }
     if (nota.trim()) {
       const { error: en } = await supabase.rpc('guardar_nota_solicitud', { p_id: (data as Solicitud).id, p_nota: nota });
       if (en) { setGuardando(false); return setError(`La solicitud se guardó, pero no la nota: ${mensajeError(en)}`); }
@@ -194,6 +201,12 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
           )}
         </div>
         {cliente && !puedeFacturar(cliente) && <div className="aviso">Cliente sin RFC ni dirección fiscal: solo remisión de contado.</div>}
+        {pideP && cliente && (
+          <div data-testid="papeleria-factura">
+            <div className="aviso">Cliente nuevo: para factura sube su papelería según el tipo de persona (física: INE de los dos lados, constancia fiscal y comprobante de domicilio; moral: además el acta constitutiva). Si ya la tiene en su expediente, no se vuelve a pedir.</div>
+            <Expediente cliente={cliente} />
+          </div>
+        )}
         <h3>Insumos {cot ? '(precio heredado de la cotización y congelado)' : '(precio de lista, se congela al guardar)'}</h3>
         <Renglones renglones={renglones} onCambio={cot ? undefined : setRenglones} conIva={conIva} soloLectura={!!cot} />
         {flujo === 'cirugia_programada' && <p className="muted">Cantidades = estimado. Se factura solo lo consumido (A8) al precio congelado.</p>}
@@ -226,6 +239,9 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
             )}
             {resumen && <div className={nivel === 'contado' ? 'aviso' : 'exito'} style={{ marginTop: 8 }}>{resumen}</div>}
           </div>
+        )}
+        {!credito && (
+          <label className="fila" style={{ gap: 6, marginTop: 10 }}><input type="checkbox" checked={pago15} onChange={(e) => setPago15(e.target.checked)} /> Pago a 15 días (sin financiamiento): Cobranza lo autoriza y le da seguimiento</label>
         )}
       </div>
 

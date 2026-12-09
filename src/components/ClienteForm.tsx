@@ -55,7 +55,7 @@ export default function ClienteForm({ inicial, onGuardado, onCancelar }: { inici
     <form onSubmit={guardar}>
       <div className="rejilla-2">
         <div className="campo"><label>Nombre o razón social *</label><input value={f.nombre} onChange={set('nombre')} required /></div>
-        <div className="campo"><label>Teléfono / WhatsApp *</label><input value={f.telefono} onChange={set('telefono')} inputMode="tel" placeholder="10 dígitos" required /></div>
+        <div className="campo"><label>Celular (WhatsApp) *</label><input value={f.telefono} onChange={set('telefono')} inputMode="tel" placeholder="10 dígitos" required /></div>
         <div className="campo" style={{ gridColumn: '1 / -1' }}><label>Dirección de entrega *</label><input value={f.direccion} onChange={set('direccion')} required /></div>
         <div className="campo"><label>Correo</label><input type="email" value={f.correo} onChange={set('correo')} /></div>
         <div className="campo"><label>Tipo de persona</label>

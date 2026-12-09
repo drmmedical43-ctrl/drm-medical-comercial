@@ -40,7 +40,7 @@ export function DocumentoFormal({ d, tc }: { d: DatosDoc; tc: TipoCambio | null 
         <div className="k">Cliente</div><div className="v">{d.cliente.nombre}</div>
         {factura && d.cliente.rfc && <><div className="k">RFC</div><div className="v">{d.cliente.rfc}</div></>}
         {factura && d.cliente.direccion_fiscal && <><div className="k">Dirección fiscal</div><div className="v">{d.cliente.direccion_fiscal}</div></>}
-        <div className="k">Teléfono</div><div className="v">{d.cliente.telefono}</div>
+        <div className="k">Celular</div><div className="v">{d.cliente.telefono}</div>
         {d.vendedor && <><div className="k">Atiende</div><div className="v">{d.vendedor}</div></>}
         {d.extras?.map(([k, v]) => <Fragment key={k}><div className="k">{k}</div><div className="v">{v}</div></Fragment>)}
       </div>

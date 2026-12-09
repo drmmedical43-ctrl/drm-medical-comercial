@@ -168,3 +168,9 @@ Pruebas: 19_casos_importar_stock (13), e2e/stock.smoke.mjs (8), vitest importarS
    - Para producción (después): `RESEND_MODO=produccion` y `RESEND_REMITENTE="DRM Medical <cotizaciones@tudominio>"` con el dominio verificado en Resend.
 3. Publicar la función `enviar-cotizacion` (Via Editor: escribir el nombre antes de Deploy y pegar `enviar-cotizacion-un-archivo.ts`). Remitente de prueba: `onboarding@resend.dev`.
 4. En Cotizaciones aparece «✉ Enviar por correo» solo si el cliente tiene correo. Cada intento queda en bitácora (quién, a qué correo, fecha y hora, éxito o error) y se ve en la misma cotización.
+
+## Ajuste: papelería al facturar, pago a 15 días y celular (script 27)
+- Factura para un cliente NUEVO (prospecto): pide la papelería según el tipo de persona (PF: INE frente y reverso, constancia fiscal, comprobante de domicilio; PM: además acta constitutiva). Se sube ahí mismo en la solicitud. Un cliente que ya está en la base usa lo de su expediente.
+- «Pago a 15 días (sin financiamiento)»: la vendedora lo marca al generar un pedido de contado; Cobranza (o el director) lo acepta en Flujo de trabajo › «Aceptar con pago a 15 días» sin recibir el pago. Pasa a almacén y se abre una cuenta a 15 días en Cobranza (corre desde la entrega). Queda en bitácora. Sin monto máximo.
+- El alta de cliente dice «Celular (WhatsApp) *» (ya era obligatorio, 10 dígitos).
+- Correr `27_papeleria_factura_pago15.sql` después del 26.

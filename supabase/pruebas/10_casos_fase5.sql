@@ -12,6 +12,10 @@ select public.guardar_cotizacion(null, pruebas.cn('Consultorio Vendedor 2'), tru
 select public.guardar_cotizacion(null, pruebas.cn('Consultorio Vendedor 2'), true, '[{"codigo":620,"cantidad":5,"precio_aplicado":400}]', 'en_espera') \g /dev/null
 select public.guardar_cotizacion(null, pruebas.cn('Consultorio Vendedor 2'), true, '[{"codigo":620,"cantidad":9,"precio_aplicado":400}]', 'en_espera') \g /dev/null
 select public.guardar_cotizacion((select max(id) from public.cotizaciones), pruebas.cn('Consultorio Vendedor 2'), true, '[{"codigo":620,"cantidad":9,"precio_aplicado":400}]', 'cancelada') \g /dev/null
+-- Cliente nuevo: para factura necesita su papelería (script 27)
+reset role;
+insert into public.cliente_documentos (cliente_id, tipo, storage_path) select pruebas.cn('Consultorio Vendedor 2'), t::public.tipo_documento, pruebas.cn('Consultorio Vendedor 2') || '/' || t || '.jpg' from unnest(array['ine_frente','ine_reverso','constancia_fiscal','comprobante_domicilio']) t;
+set role authenticated; select pruebas.como('vendedor2') \g /dev/null
 -- Remisión 2 × $400 = $800 (sin IVA) · Factura 1 × $400 = $464 · Factura de 3 piezas que se cancela (no cuenta)
 select (public.crear_solicitud('remision', 'venta_directa', pruebas.cn('Consultorio Vendedor 2'), null, '[{"codigo":620,"cantidad":2}]', null, null, '01 Efectivo', false, false, 0)).folio \g /dev/null
 select (public.crear_solicitud('factura', 'venta_directa', pruebas.cn('Consultorio Vendedor 2'), null, '[{"codigo":620,"cantidad":1}]', 'PUE', 'G03', '03 Transferencia', false, false, 0)).folio \g /dev/null

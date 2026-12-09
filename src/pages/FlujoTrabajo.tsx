@@ -149,9 +149,9 @@ function PedidoContado({ s, cliente, vendedora, acepta, onVer, onCambio }: { s: 
   const [error, setError] = useState('');
   const [trabajando, setTrabajando] = useState(false);
   const dias = diasRestantes(s.creado_en);
-  async function aceptar() {
+  async function aceptar(a15 = false) {
     setError(''); setTrabajando(true);
-    const { error: e } = await supabase.rpc('aceptar_pedido', { p_id: s.id, p_nota: nota });
+    const { error: e } = await supabase.rpc(a15 ? 'aceptar_pago_15_dias' : 'aceptar_pedido', { p_id: s.id, p_nota: nota });
     setTrabajando(false);
     if (e) { setError(mensajeError(e)); onCambio(); return; }
     onCambio();
@@ -161,13 +161,15 @@ function PedidoContado({ s, cliente, vendedora, acepta, onVer, onCambio }: { s: 
       <div className="fila entre">
         <div><b>{s.folio}</b> · {cliente?.nombre ?? '—'}{cliente?.prospecto && <span className="etiqueta en_espera" style={{ marginLeft: 6 }}>Prospecto</span>}
           <div className="muted">{s.tipo === 'factura' ? 'Factura' : 'Remisión'} de contado · {pesos(s.total)}{vendedora ? ` · ${vendedora}` : ''} · {s.forma_pago ?? ''}</div>
+          {s.pago_15_dias && <div className="aviso" style={{ marginTop: 4, padding: '4px 8px' }}>🗓 Pide pago a 15 días (sin financiamiento)</div>}
           {s.nota_vendedor && <div className="aviso" style={{ marginTop: 4, padding: '4px 8px' }}>📝 {s.nota_vendedor}</div>}</div>
         <span className={`etiqueta ${dias <= 2 ? 'por_vencer' : 'en_espera'}`}>{dias === 0 ? 'Vence hoy' : `Vence en ${dias} día${dias === 1 ? '' : 's'}`} · {fecha(venceEn(s.creado_en).toISOString())}</span>
       </div>
       <div className="fila" style={{ marginTop: 8 }}>
         {acepta && <input className="caja" style={{ flex: 1, minWidth: 200 }} aria-label={`Nota de pago ${s.folio}`} placeholder="Nota del pago (opcional), p. ej. «transferencia recibida»" value={nota} onChange={(e) => setNota(e.target.value)} />}
         <button className="btn texto chico" onClick={onVer}>Ver solicitud</button>
-        {acepta && <button className="btn" disabled={trabajando} onClick={aceptar}>💵 Aceptar pedido</button>}
+        {acepta && s.pago_15_dias && <button className="btn sec" disabled={trabajando} onClick={() => aceptar(true)}>🗓 Aceptar con pago a 15 días</button>}
+        {acepta && <button className="btn" disabled={trabajando} onClick={() => aceptar()}>💵 Aceptar pedido</button>}
       </div>
       {error && <div className="errores">{error}</div>}
     </div>

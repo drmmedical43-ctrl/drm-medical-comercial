@@ -36,7 +36,7 @@ export interface Solicitud {
   cotizacion_id: number | null; fecha: string; metodo_pago: string | null; uso_cfdi: string | null; forma_pago: string | null;
   con_credito: boolean; con_anticipo: boolean; anticipo: number; subtotal: number; iva: number; total: number; monto_financiado: number;
   fecha_procedimiento: string | null; notas_procedimiento: string | null; estado: EstadoSol; creado_en: string;
-  autorizada_por: string | null; autorizada_en: string | null; cancelada_motivo: string | null; pedido_nota?: string | null; nota_vendedor?: string | null;
+  autorizada_por: string | null; autorizada_en: string | null; cancelada_motivo: string | null; pedido_nota?: string | null; nota_vendedor?: string | null; pago_15_dias?: boolean;
 }
 export interface SolicitudItem {
   id: number; solicitud_id: number; producto_codigo: number; descripcion: string; cantidad: number; precio_unitario: number;

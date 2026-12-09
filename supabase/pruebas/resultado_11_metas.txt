@@ -1,0 +1,80 @@
+================ Quién pone la meta: solo gerente_comercial ================
+                                          rechazo                                          
+-------------------------------------------------------------------------------------------
+ PASA   M1 El director pone una meta → rechazado: Las metas las pone el gerente_comercial.
+
+                                              rechazo                                               
+----------------------------------------------------------------------------------------------------
+ PASA   M2 El vendedor se pone su propia meta → rechazado: Las metas las pone el gerente_comercial.
+
+                                           rechazo                                            
+----------------------------------------------------------------------------------------------
+ PASA   M3 Meta a alguien que no es vendedor → rechazado: La meta es para un vendedor activo.
+
+                            rechazo                             
+----------------------------------------------------------------
+ PASA   M4 Meta de $0 → rechazado: La meta debe ser mayor a $0.
+
+  tipo   |   inicio   | monto  
+---------+------------+--------
+ mensual | 2026-12-01 | 900.00
+
+  tipo   |   inicio   |  monto  
+---------+------------+---------
+ mensual | 2026-12-01 | 1000.00
+
+  tipo   |   inicio   | monto  
+---------+------------+--------
+ semanal | 2026-12-07 | 500.00
+
+  tipo   |   inicio   |   monto   
+---------+------------+-----------
+ mensual | 2026-12-01 | 400000.00
+
+                                            ok                                            
+------------------------------------------------------------------------------------------
+ PASA   M5 Meta mensual: empieza el día 1 y corregirla reemplaza el monto ($900 → $1,000)
+
+                               ok                                
+-----------------------------------------------------------------
+ PASA   M6 Meta semanal: la base la lleva al lunes de esa semana
+
+================ Lo que ve el vendedor: avance y crecimiento contra el mes pasado ================
+                                                                                                                                                                                       avance                                                                                                                                                                                        
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ {"nombre": "vendedor2", "mes_fin": "2026-12-31", "mes_inicio": "2026-12-01", "semana_fin": "2026-12-13", "vendedor_id": "00000000-0000-0000-0000-0000000000b2", "vendido_mes": 464.00, "meta_mensual": 1000.00, "meta_semanal": 500.00, "semana_inicio": "2026-12-07", "vendido_semana": 464.00, "crecimiento_pct": -42.0, "mes_pasado_total": 800.00, "mes_pasado_al_dia": 800.00}
+
+                                          ok                                           
+---------------------------------------------------------------------------------------
+ PASA   M7 Vendedor 2: lleva $464 de su meta mensual de $1,000 y de la semanal de $500
+
+                                           ok                                           
+----------------------------------------------------------------------------------------
+ PASA   M8 Crecimiento: $464 este mes contra $800 el mes pasado a la misma fecha = −42%
+
+                                      ok                                       
+-------------------------------------------------------------------------------
+ PASA   M9 El vendedor pide el avance de otro: la base le regresa solo el suyo
+
+                                        ok                                         
+-----------------------------------------------------------------------------------
+ PASA   M10 Gráfica: un punto por día del mes, acumulado hasta hoy y vacío después
+
+                      ok                      
+----------------------------------------------
+ PASA   M11 El vendedor solo ve sus metas (2)
+
+================ Dirección ve el avance de todos ================
+ vendedor  |   meta    |  vendido  | crecimiento 
+-----------+-----------+-----------+-------------
+ vendedor1 | 400000.00 | 306969.20 | 
+ vendedor2 | 1000.00   | 464.00    | -42.0
+
+                          ok                           
+-------------------------------------------------------
+ PASA   M12 Dirección ve el avance de los 2 vendedores
+
+                                               rechazo                                                
+------------------------------------------------------------------------------------------------------
+ PASA   M13 Almacén consulta metas → rechazado: Metas: para vendedores, director y gerente_comercial.
+

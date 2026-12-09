@@ -32,6 +32,14 @@ async function sesion(page, rol) {
     if (u.pathname.includes('/rpc/')) {
       const body = req.postDataJSON(); rpcs.push({ fn: t, body });
       if (t === 'rendimiento') return r.fulfill({ json: datos(body, rol) });
+      if (t === 'avance_metas') {
+        const mk = (id, nombre, metaS, metaM, vend, pasado) => ({ vendedor_id: id, nombre, semana_inicio: '2026-12-07', semana_fin: '2026-12-13', meta_semanal: metaS, vendido_semana: vend,
+          mes_inicio: '2026-12-01', mes_fin: '2026-12-31', meta_mensual: metaM, vendido_mes: vend, mes_pasado_al_dia: pasado, mes_pasado_total: pasado * 3,
+          crecimiento_pct: pasado ? Math.round(1000 * (vend / pasado - 1)) / 10 : null,
+          serie: Array.from({ length: 31 }, (_, i) => ({ dia: i + 1, actual: i < 8 ? Math.round(vend * (i + 1) / 8) : null, mes_pasado: Math.round(pasado * 3 * (i + 1) / 30) })) });
+        const todos = [mk(vendedores[0].id, 'Vendedor Uno', null, 400000, 306969.2, 250000), mk(U.vendedor, 'Vendedor Dos', 500, 1000, 464, 800)];
+        return r.fulfill({ json: { fecha: hoy, vendedores: rol === 'vendedor' ? [todos[1]] : todos.filter((v) => !body.p_vendedor || v.vendedor_id === body.p_vendedor) } });
+      }
       if (t === 'vendedores_activos') return r.fulfill({ json: rol === 'vendedor' ? [] : vendedores });
       return r.fulfill({ json: null });
     }
@@ -56,6 +64,13 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
   ok(ultimo().p_desde === hoy.slice(0, 8) + '01' && ultimo().p_hasta === hoy && ultimo().p_vendedor === null, 'Por omisión: Mes (del día 1 a hoy), sin pedir otro vendedor');
   ok(await page.getByLabel('Vendedor', { exact: true }).count() === 0 && await page.getByText('Ventas por vendedor').count() === 0, 'El vendedor no tiene filtro de vendedores ni comparativo');
   ok(await page.locator('.recharts-bar-rectangle').count() > 0, 'La gráfica de ventas por día se dibuja');
+  await page.getByText('Mis metas').waitFor();
+  ok((await page.locator('.kpi', { hasText: 'Meta mensual' }).innerText()).includes('46.4%') && (await page.locator('.kpi', { hasText: 'Meta mensual' }).innerText()).includes('$464.00 de $1,000.00'),
+    'Mis metas: lleva $464 de $1,000 (46.4%) del mes');
+  ok((await page.locator('.kpi', { hasText: 'Crecimiento contra el mes pasado' }).innerText()).includes('▼ -42.0%'), 'Mis metas: crecimiento ▼ −42% contra el mes pasado (con flecha, no solo color)');
+  ok(await page.locator('.recharts-line').count() === 2 && await page.locator('.recharts-reference-line').count() === 1, 'Gráfica de metas: este mes, mes pasado y la línea de la meta');
+  ok(await page.getByLabel(/Meta mensual Vendedor/).count() === 0, 'El vendedor no puede ponerse metas');
+  await page.screenshot({ path: `${OUT}/18_vendedor_mis_metas_celular.png`, fullPage: true });
   await page.getByRole('button', { name: 'Día', exact: true }).click(); await page.waitForTimeout(300);
   ok(ultimo().p_desde === hoy && ultimo().p_hasta === hoy, 'Día: hoy a hoy');
   ok((await page.locator('.kpi', { hasText: 'Ventas (con IVA)' }).innerText()).includes('$1,264.00'), 'KPI Ventas del día: $1,264.00');
@@ -75,13 +90,15 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
   await page.getByRole('heading', { name: 'Rendimiento general' }).waitFor();
   await page.getByText('Ventas por vendedor').waitFor();
   ok(page.url().endsWith('/rendimiento'), 'El director abre en Rendimiento general');
-  ok(await page.getByRole('cell', { name: 'Vendedor Uno' }).count() === 1 && await page.getByRole('cell', { name: 'Vendedor Dos' }).count() === 1, 'Comparativo por vendedor con tabla');
+  ok(await page.getByText('Metas de ventas').count() === 1 && await page.getByLabel(/Meta mensual Vendedor/).count() === 0, 'El director ve el avance de metas pero no las captura (solo gerente_comercial)');
+  const comp = page.locator('.tarjeta', { hasText: 'Ventas por vendedor' });
+  ok(await comp.getByRole('cell', { name: 'Vendedor Uno' }).count() === 1 && await comp.getByRole('cell', { name: 'Vendedor Dos' }).count() === 1, 'Comparativo por vendedor con tabla');
   await page.getByRole('button', { name: 'Personalizado' }).click();
   ok(await page.getByText('Elige la fecha inicial y la final.').count() === 1, 'Personalizado pide las dos fechas antes de consultar');
   await page.getByLabel('Desde').fill('2026-11-01'); await page.getByLabel('Hasta').fill('2026-11-30'); await page.waitForTimeout(400);
   ok(ultimo().p_desde === '2026-11-01' && ultimo().p_hasta === '2026-11-30', 'Personalizado: 1 al 30 de noviembre');
   await page.getByRole('button', { name: 'Ver tabla' }).click();
-  ok(await page.locator('table').first().locator('tbody tr').count() === 30, 'Vista de tabla de la gráfica: 30 días');
+  ok(await page.locator('.tarjeta', { hasText: 'Ventas por día' }).locator('tbody tr').count() === 30, 'Vista de tabla de la gráfica: 30 días');
   await page.getByRole('button', { name: 'Ver gráfica' }).click();
   await page.getByRole('button', { name: 'Mes' }).click(); await page.waitForTimeout(400);
   await page.screenshot({ path: `${OUT}/17_director_rendimiento_general.png`, fullPage: true });
@@ -100,6 +117,13 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
   await page.getByRole('heading', { name: 'Rendimiento general' }).waitFor();
   ok(page.url().endsWith('/rendimiento') && await page.getByLabel('Vendedor', { exact: true }).count() === 1, 'gerente_comercial abre en Rendimiento general con filtro de vendedor');
   ok(!(await page.locator('body').innerText()).match(/costo|utilidad/i), 'Rendimiento no muestra costos ni utilidades');
+  await page.getByLabel('Meta mensual Vendedor Dos').fill('1500');
+  await page.getByLabel('Meta semanal Vendedor Dos').fill('400');
+  await page.locator('tr', { hasText: 'Vendedor Dos' }).getByRole('button', { name: 'Guardar' }).click(); await page.waitForTimeout(400);
+  const gm = rpcs.filter((x) => x.fn === 'guardar_meta');
+  ok(gm.length === 2 && gm.some((x) => x.body.p_tipo === 'mensual' && x.body.p_monto === 1500 && x.body.p_inicio === '2026-12-01') && gm.some((x) => x.body.p_tipo === 'semanal' && x.body.p_monto === 400 && x.body.p_inicio === '2026-12-07'),
+    'gerente_comercial pone meta semanal ($400) y mensual ($1,500) a Vendedor Dos');
+  await page.screenshot({ path: `${OUT}/19_gerente_metas_equipo.png`, fullPage: true });
   await page.close();
 }
 

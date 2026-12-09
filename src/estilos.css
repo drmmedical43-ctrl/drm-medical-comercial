@@ -175,3 +175,7 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .papeleria .doc { border: 1px solid var(--linea); border-radius: 10px; padding: 10px; background: #fff; display: flex; flex-direction: column; gap: 6px; }
 .papeleria .doc.listo { border-color: #9fd6b3; background: #f3fbf6; }
 .papeleria .doc.falta { border-color: #f1c27d; background: #fffaf0; }
+
+/* Metas: barra de avance */
+.meta-barra { height: 8px; background: var(--celeste); border-radius: 999px; margin-top: 8px; overflow: hidden; }
+.meta-barra > div { height: 100%; background: var(--azul-3); border-radius: 999px; }

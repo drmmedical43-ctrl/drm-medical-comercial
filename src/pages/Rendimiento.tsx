@@ -6,6 +6,7 @@ import { q, useCarga } from '../lib/datos';
 import { fecha, pesos } from '../lib/format';
 import { esDireccion } from '../lib/permisos';
 import { hoyMx, periodo, type TipoPeriodo } from '../lib/periodos';
+import { MetasEquipo, MisMetas } from '../components/Metas';
 import { etiquetaSerie, pesosCortos, type DatosRendimiento } from '../lib/rendimiento';
 
 const PERIODOS: { clave: TipoPeriodo; texto: string }[] = [
@@ -55,8 +56,11 @@ export default function Rendimiento() {
       {error && (tipo !== 'personalizado' || (desde && hasta)) && <div className="errores">{error}</div>}
       {tipo === 'personalizado' && (!desde || !hasta) && <div className="tarjeta muted">Elige la fecha inicial y la final.</div>}
 
+      {dir ? <MetasEquipo vendedor={vendedor} /> : <MisMetas />}
+
       {r && (
         <>
+          <h3>Indicadores del periodo</h3>
           <div className="rejilla">
             <div className="kpi"><div className="k-t">Ventas (con IVA)</div><div className="k-v">{pesos(r.ventas)}</div><div className="k-s">{pesos(r.ventas_sin_iva)} sin IVA</div></div>
             <div className="kpi"><div className="k-t">Documentos</div><div className="k-v">{r.documentos}</div><div className="k-s">{r.facturas} factura(s) · {r.facturas_a8} A8 · {r.remisiones} remisión(es)</div></div>
@@ -87,7 +91,7 @@ export default function Rendimiento() {
                     <XAxis dataKey="etiqueta" tick={{ fill: GRIS, fontSize: 12 }} tickLine={false} axisLine={{ stroke: '#c9d6e3' }} interval="preserveStartEnd" minTickGap={12} />
                     <YAxis tickFormatter={pesosCortos} tick={{ fill: GRIS, fontSize: 12 }} tickLine={false} axisLine={false} width={76} />
                     <Tooltip cursor={{ fill: 'rgba(0,96,160,.08)' }} formatter={(v: number) => [pesos(v), 'Ventas']} labelStyle={{ color: TINTA, fontWeight: 700 }} />
-                    <Bar dataKey="ventas" fill={AZUL} radius={[4, 4, 0, 0]} maxBarSize={36} />
+                    <Bar isAnimationActive={false} dataKey="ventas" fill={AZUL} radius={[4, 4, 0, 0]} maxBarSize={36} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -104,7 +108,7 @@ export default function Rendimiento() {
                       <XAxis type="number" tickFormatter={pesosCortos} tick={{ fill: GRIS, fontSize: 12 }} tickLine={false} axisLine={false} />
                       <YAxis type="category" dataKey="nombre" tick={{ fill: TINTA, fontSize: 12 }} tickLine={false} axisLine={false} width={110} />
                       <Tooltip cursor={{ fill: 'rgba(0,96,160,.08)' }} formatter={(v: number) => [pesos(v), 'Ventas']} />
-                      <Bar dataKey="ventas" fill={AZUL} radius={[0, 4, 4, 0]} maxBarSize={24} />
+                      <Bar isAnimationActive={false} dataKey="ventas" fill={AZUL} radius={[0, 4, 4, 0]} maxBarSize={24} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -125,7 +129,7 @@ export default function Rendimiento() {
               </table>
             </div>
           </div>
-          <p className="muted">Ventas = facturas (incluidas A8) y remisiones no canceladas, por su fecha. Conversión = confirmadas ÷ (confirmadas + canceladas); las que siguen en espera no cuentan. Metas por vendedor: pendiente de definir con DRM.</p>
+          <p className="muted">Ventas = facturas (incluidas A8) y remisiones no canceladas, por su fecha. Conversión = confirmadas ÷ (confirmadas + canceladas); las que siguen en espera no cuentan. </p>
         </>
       )}
     </div>

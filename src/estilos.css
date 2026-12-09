@@ -179,3 +179,23 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: .92rem; }
 /* Metas: barra de avance */
 .meta-barra { height: 8px; background: var(--celeste); border-radius: 999px; margin-top: 8px; overflow: hidden; }
 .meta-barra > div { height: 100%; background: var(--azul-3); border-radius: 999px; }
+
+/* Fase 6: calendario de renta, checklist y avisos */
+.calendario { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 10px; max-width: 520px; margin-left: auto; margin-right: auto; }
+.cal-cab { text-align: center; font-size: .78rem; font-weight: 700; color: var(--gris); }
+.cal-dia { text-align: center; padding: 8px 0; border-radius: 8px; font-weight: 600; border: 2px solid transparent; }
+.cal-dia.libre { background: #f3f7fb; color: var(--texto); }
+.cal-dia.reservada { background: #fff1d6; color: #7a4a00; }
+.cal-dia.en_curso { background: var(--marino); color: #fff; }
+.cal-dia.regresada { background: #eceff3; color: var(--gris); }
+.cal-dia.hoy { border-color: var(--banda); }
+.cal-dia.pasado { opacity: .6; }
+.cal-muestra { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
+.cal-muestra.libre { background: #f3f7fb; border: 1px solid var(--linea); }
+.cal-muestra.reservada { background: #fff1d6; border: 1px solid #e8c98a; }
+.cal-muestra.en_curso { background: var(--marino); }
+.cal-muestra.regresada { background: #eceff3; border: 1px solid var(--linea); }
+.check-punto { padding: 10px 0; border-bottom: 1px solid #eef3f8; }
+.check-punto:last-child { border-bottom: 0; }
+.avisos-banner { margin: 0 0 12px; }
+.avisos-banner .alerta-caja { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }

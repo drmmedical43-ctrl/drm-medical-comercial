@@ -1,0 +1,216 @@
+================ Equipo de prueba: torre con sus componentes (los captura dirección) ================
+         nombre         |      componente       | cantidad 
+------------------------+-----------------------+----------
+ Torre Stryker (prueba) | Componente A (prueba) |        1
+ Torre Stryker (prueba) | Componente B (prueba) |        1
+ Torre Stryker (prueba) | Cable (prueba)        |        2
+
+                                                         rechazo                                                         
+-------------------------------------------------------------------------------------------------------------------------
+ PASA   EQ1 El vendedor da de alta un equipo → rechazado: new row violates row-level security policy for table "equipos"
+
+                                              rechazo                                              
+---------------------------------------------------------------------------------------------------
+ PASA   EQ2 Cambiar el estado de un equipo a mano → rechazado: permission denied for table equipos
+
+================ Calendario: la base rechaza traslapes ================
+  folio   | fecha_inicio | fecha_fin  | importe 
+----------+--------------+------------+---------
+ REN-0001 | 2026-12-10   | 2026-12-11 | 8000.00
+
+                            ok                             
+-----------------------------------------------------------
+ PASA   RN0 Renta del 10 al 11 de diciembre con folio REN-
+
+                                                            rechazo                                                             
+--------------------------------------------------------------------------------------------------------------------------------
+ PASA   RN1 Otra renta de la misma torre el 11 de diciembre → rechazado: El equipo ya está rentado en esas fechas: elige otras.
+
+  folio   
+----------
+ REN-0003
+
+                                                ok                                                
+--------------------------------------------------------------------------------------------------
+ PASA   RN1b La renta del 12 al 13 sí se acepta (sin traslape) y a crédito con papelería completa
+
+                                  rechazo                                  
+---------------------------------------------------------------------------
+ PASA   RN3 Renta sin importe → rechazado: Captura el importe de la renta.
+
+                                                              rechazo                                                               
+------------------------------------------------------------------------------------------------------------------------------------
+ PASA   RN4 Renta a crédito a cliente sin RFC ni papelería → rechazado: Renta a crédito: papelería incompleta (falta tipo_persona).
+
+ fechas_ocupadas 
+-----------------
+               2
+
+                                         rechazo                                         
+-----------------------------------------------------------------------------------------
+ PASA   RN5 Rentar a un cliente de otro vendedor → rechazado: Sin acceso a este cliente.
+
+                                               ok                                                
+-------------------------------------------------------------------------------------------------
+ PASA   RN6 Otro vendedor ve las fechas ocupadas de la torre, pero no las rentas ni los clientes
+
+================ Salida con foto y revisión componente por componente ================
+                             rechazo                             
+-----------------------------------------------------------------
+ PASA   RS1 Salida sin foto → rechazado: La foto es obligatoria.
+
+                                              rechazo                                              
+---------------------------------------------------------------------------------------------------
+ PASA   RS2 Salida con una foto que no se subió → rechazado: La foto no se subió: tómala de nuevo.
+
+                                                    rechazo                                                     
+----------------------------------------------------------------------------------------------------------------
+ PASA   RS3 Salida sin revisar todos los componentes → rechazado: Falta revisar el componente «Cable (prueba)».
+
+                                             rechazo                                             
+-------------------------------------------------------------------------------------------------
+ PASA   RS4 Salida incompleta → rechazado: El equipo no sale incompleto: revisa los componentes.
+
+  tipo  | completo 
+--------+----------
+ salida | t
+
+                              ok                              
+--------------------------------------------------------------
+ PASA   RS5 Salida completa con foto: la renta queda en curso
+
+                                                      rechazo                                                       
+--------------------------------------------------------------------------------------------------------------------
+ PASA   RS6 El vendedor registra el regreso → rechazado: Salida y regreso los registra almacén, entrega o director.
+
+================ Regreso: sin foto se rechaza; incompleto → revisión y aviso ================
+                                    rechazo                                    
+-------------------------------------------------------------------------------
+ PASA   RG1 Registrar el regreso SIN foto → rechazado: La foto es obligatoria.
+
+  tipo   | completo 
+---------+----------
+ regreso | f
+
+   equipo    |   renta   
+-------------+-----------
+ en_revision | regresada
+
+                                     ok                                     
+----------------------------------------------------------------------------
+ PASA   RG2 Regreso con un componente faltante: el equipo queda en revisión
+
+     para_rol      |                        titulo                        |                           mensaje                            
+-------------------+------------------------------------------------------+--------------------------------------------------------------
+ director          | Torre Stryker (prueba) regresó incompleta · REN-0001 | Falta: Cable (prueba) (1 de 2). El equipo quedó en revisión.
+ gerente_comercial | Torre Stryker (prueba) regresó incompleta · REN-0001 | Falta: Cable (prueba) (1 de 2). El equipo quedó en revisión.
+
+                           ok                            
+---------------------------------------------------------
+ PASA   RG3 Llega aviso a gerente_comercial y a director
+
+                      ok                       
+-----------------------------------------------
+ PASA   RG4 Queda en bitácora con lo que faltó
+
+                          ok                          
+------------------------------------------------------
+ PASA   RG5 El gerente_comercial ve su aviso (banner)
+
+                 ok                 
+------------------------------------
+ PASA   RG6 Almacén no ve ese aviso
+
+                                                rechazo                                                
+-------------------------------------------------------------------------------------------------------
+ PASA   RG7 Rentar un equipo en revisión → rechazado: El equipo está en_revision y no se puede rentar.
+
+                                            rechazo                                            
+-----------------------------------------------------------------------------------------------
+ PASA   RG8 Almacén libera el equipo → rechazado: Solo dirección libera un equipo en revisión.
+
+   estado   
+------------
+ disponible
+
+                            ok                            
+----------------------------------------------------------
+ PASA   RG9 Al liberar el equipo, el aviso queda atendido
+
+================ Cargo de la renta a crédito: su cuenta en Cobranza ================
+ completo 
+----------
+ t
+
+ origen |  folio   |  total   | anticipo |  saldo   | plazo_dias | estado  
+--------+----------+----------+----------+----------+------------+---------
+ renta  | REN-0003 | 12000.00 |  2000.00 | 10000.00 |         30 | vigente
+
+                                                     ok                                                     
+------------------------------------------------------------------------------------------------------------
+ PASA   RC1 Renta a crédito de $12,000 con anticipo de $2,000: cuenta REN- de $10,000 a 30 días en Cobranza
+
+                                                   rechazo                                                    
+--------------------------------------------------------------------------------------------------------------
+ PASA   RC2 Cancelar una renta que ya salió → rechazado: Solo se cancela una renta reservada (está en_curso).
+
+================ Checklists diarias por puesto ================
+                                                                 rechazo                                                                 
+-----------------------------------------------------------------------------------------------------------------------------------------
+ PASA   CK1 El vendedor captura puntos de checklist → rechazado: new row violates row-level security policy for table "checklist_puntos"
+
+                     texto                     | hecho 
+-----------------------------------------------+-------
+ Punto de prueba 1 (los reales los define DRM) | 
+ Punto de prueba 2                             | 
+
+                                              ok                                              
+----------------------------------------------------------------------------------------------
+ PASA   CK2 Al abrir la app, Almacén ve su checklist de HOY ya generada (2 puntos sin marcar)
+
+                               ok                                
+-----------------------------------------------------------------
+ PASA   CK3 La checklist es del día de hoy y solo una por puesto
+
+ marcar_checklist 
+------------------
+ 
+
+                     texto                     | hecho | marcado_por | con_hora 
+-----------------------------------------------+-------+-------------+----------
+ Punto de prueba 1 (los reales los define DRM) | t     | almacen     | t
+ Punto de prueba 2                             |       |             | f
+
+                        ok                         
+---------------------------------------------------
+ PASA   CK4 Marcar hecho guarda quién y a qué hora
+
+                                                     rechazo                                                      
+------------------------------------------------------------------------------------------------------------------
+ PASA   CK5 Marcar directo en la tabla (sin la función) → rechazado: permission denied for table checklist_marcas
+
+                                                   rechazo                                                   
+-------------------------------------------------------------------------------------------------------------
+ PASA   CK6 Entrega marca la checklist de Almacén → rechazado: Solo marcas la checklist de hoy de tu puesto.
+
+ marcar_checklist 
+------------------
+ 
+
+   rol   | total | hechos | no_hechos | sin_marcar |                           pendientes                            
+---------+-------+--------+-----------+------------+-----------------------------------------------------------------
+ almacen |     2 |      1 |         0 |          1 | [{"texto": "Punto de prueba 2", "estado": "sin_marcar"}]
+ entrega |     1 |      0 |         1 |          0 | [{"texto": "Punto de prueba de entrega", "estado": "no_hecho"}]
+
+                                                  ok                                                   
+-------------------------------------------------------------------------------------------------------
+ PASA   CK7 Al cierre, gerente_comercial ve los pendientes: Almacén 1 sin marcar, Entrega 1 «no hecho»
+
+                                                            rechazo                                                            
+-------------------------------------------------------------------------------------------------------------------------------
+ PASA   CK8 El vendedor ve los pendientes de todos → rechazado: Solo director y gerente_comercial ven los pendientes de todos.
+
+                                                ok                                                 
+---------------------------------------------------------------------------------------------------
+ PASA   CK9 Un punto que dirección agrega hoy aparece en la checklist de hoy sin perder las marcas
+

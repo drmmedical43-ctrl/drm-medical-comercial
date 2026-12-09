@@ -1,0 +1,35 @@
+PASA   Con puntos sin marcar, la app abre primero en la Checklist del día
+PASA   Muestra cuántos puntos faltan
+PASA   El vendedor solo ve su checklist (no la de otros puestos)
+PASA   Marca «Hecho» con la función de la base (quién y hora los pone la base)
+PASA   Se ve quién lo marcó y a qué hora
+PASA   El vendedor solo ve sus rentas
+PASA   Calendario: los días de su renta salen como reservados
+PASA   El vendedor no registra salida/regreso ni administra equipos
+PASA   Fechas que chocan con otra renta: avisa y no deja registrar
+PASA   Pide el importe (la tarifa se captura en cada renta)
+PASA   Nueva renta a crédito: equipo, cliente, fechas, importe $18,000 y anticipo $3,000
+PASA   Cancelar pide motivo
+PASA   El vendedor cancela su renta reservada con motivo
+PASA   Con la checklist ya marcada, almacén abre en su pantalla de trabajo
+PASA   Almacén no cancela rentas
+PASA   Salida sin foto: no se registra
+PASA   Salida con componentes sin revisar: no se registra
+PASA   Salida incompleta (1 de 2 cables): no sale
+PASA   La foto se sube reducida a evidencias/rentas/5/salida/ y se manda su ruta
+PASA   Manda la revisión de los 3 componentes
+PASA   Regreso con faltante: avisa que el equipo quedará en revisión
+PASA   El regreso incompleto se registra con foto, faltante y nota
+PASA   El director también abre en su checklist si tiene puntos sin marcar
+PASA   Banner de aviso: la torre regresó incompleta
+PASA   Pendientes por puesto: almacén 1 de 3, con lo no hecho y lo sin marcar
+PASA   Dirección captura un punto para Vendedor y se agrega a la checklist de hoy
+PASA   El equipo se ve «En revisión»
+PASA   Se puede ver la foto de la salida
+PASA   Director libera el equipo con motivo
+PASA   «Atendido» quita el aviso del banner
+PASA   Director agrega un componente a la torre
+PASA   Checklist marcada (aunque sea «no hecho»): cobranza abre en Cobranza
+PASA   Cobranza tiene Checklist en el menú y no Renta
+
+33 de 33 casos de pantalla pasan

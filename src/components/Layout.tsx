@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { menuPara } from '../lib/permisos';
-import { ROL_TXT } from '../lib/format';
+import { ROL_TXT, fechaHora } from '../lib/format';
+import { supabase, mensajeError } from '../lib/supabase';
+import { q, useCarga } from '../lib/datos';
 
 export default function Layout() {
   const { perfil, salir } = useAuth();
@@ -39,8 +41,35 @@ export default function Layout() {
           <span className="titulo solo-escritorio" style={{ margin: 0 }}>{actual?.texto}</span>
           <div className="espacio" />
         </div>
-        <div className="pagina"><Outlet /></div>
+        <div className="pagina"><Avisos /><Outlet /></div>
       </main>
+    </div>
+  );
+}
+
+interface Aviso { id: number; tipo: string; titulo: string; mensaje: string; creado_en: string }
+
+/** Banner de avisos para mi puesto (p. ej. una renta que regresó incompleta). «Atendido» lo quita para todo el puesto. */
+function Avisos() {
+  const { perfil } = useAuth();
+  const loc = useLocation();
+  const [error, setError] = useState('');
+  const { datos, recargar } = useCarga(() => q<Aviso[]>(supabase.from('avisos').select('id, tipo, titulo, mensaje, creado_en').is('atendido_en', null).order('creado_en', { ascending: false })), [loc.pathname]);
+  if (!datos?.length) return null;
+  async function atender(a: Aviso) {
+    setError('');
+    const { error: e } = await supabase.from('avisos').update({ atendido_por: perfil?.id, atendido_en: new Date().toISOString() }).eq('id', a.id);
+    if (e) setError(mensajeError(e)); else recargar();
+  }
+  return (
+    <div className="avisos-banner" role="region" aria-label="Avisos">
+      {error && <div className="errores">{error}</div>}
+      {datos.map((a) => (
+        <div key={a.id} className="alerta-caja roja">
+          <div><b>⚠ {a.titulo}</b><div>{a.mensaje}</div><div className="muted">{fechaHora(a.creado_en)}</div></div>
+          <button className="btn sec chico" onClick={() => atender(a)}>Atendido</button>
+        </div>
+      ))}
     </div>
   );
 }

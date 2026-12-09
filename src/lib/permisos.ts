@@ -6,6 +6,7 @@ const DIR: Rol[] = ['director', 'gerente_comercial'];
 
 /** fase = número de fase en que se construye la pantalla (si aún no está lista se muestra como pendiente). */
 export const MENU: ItemMenu[] = [
+  { ruta: '/checklist', texto: 'Checklist del día', icono: '✅', roles: ['vendedor', ...DIR, 'almacen', 'entrega', 'cobranza'] },
   { ruta: '/rendimiento', texto: 'Rendimiento', icono: '📈', roles: ['vendedor', ...DIR] },
   { ruta: '/clientes', texto: 'Clientes', icono: '🏥', roles: ['vendedor', ...DIR, 'cobranza'] },
   { ruta: '/catalogo', texto: 'Catálogo', icono: '📦', roles: ['vendedor', ...DIR, 'almacen'] },
@@ -17,13 +18,13 @@ export const MENU: ItemMenu[] = [
   { ruta: '/envios', texto: 'Envíos', icono: '🚚', roles: ['vendedor', ...DIR, 'almacen', 'entrega'] },
   { ruta: '/flujo', texto: 'Flujo de trabajo', icono: '🔔', roles: ['vendedor'] },
   { ruta: '/cobranza', texto: 'Cobranza', icono: '💰', roles: [...DIR, 'cobranza'] },
-  { ruta: '/renta', texto: 'Renta de equipo', icono: '🗼', roles: ['vendedor', ...DIR, 'almacen', 'entrega'], fase: 6 },
+  { ruta: '/renta', texto: 'Renta de equipo', icono: '🗼', roles: ['vendedor', ...DIR, 'almacen', 'entrega'] },
   { ruta: '/usuarios', texto: 'Usuarios', icono: '👥', roles: DIR },
 ];
 
 export const menuPara = (rol: Rol): ItemMenu[] => MENU.filter((m) => m.roles.includes(rol));
 
-/** Cada puesto abre en su pantalla de trabajo (la checklist diaria llega en la Fase 6). */
+/** Cada puesto abre en su pantalla de trabajo; si su checklist del día tiene puntos sin marcar, abre primero en la checklist. */
 export const INICIO: Record<Rol, string> = {
   vendedor: '/rendimiento', director: '/rendimiento', gerente_comercial: '/rendimiento',
   almacen: '/almacen', entrega: '/envios', cobranza: '/cobranza',

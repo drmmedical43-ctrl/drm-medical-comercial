@@ -112,7 +112,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
   ok(await page.getByRole('columnheader', { name: 'Costo' }).count() === 1, 'gerente_comercial ve costo y utilidad');
   ok(await page.getByText('en o bajo el stock mínimo').count() === 1, 'Alerta de stock visible (102: 3 de mínimo 5)');
   await page.screenshot({ path: `${OUT}/04_gerente_catalogo.png` });
-  await page.locator('input[type=file]').setInputFiles(EXCEL);
+  await page.getByLabel('Archivo del catálogo').setInputFiles(EXCEL);
   await page.getByText('Vista previa de importación').waitFor({ timeout: 20000 });
   const etiquetas = await page.locator('.modal .etiqueta').allInnerTexts();
   ok(etiquetas.some((e) => e.includes('177 nuevos')) === false && etiquetas.some((e) => /sin cambio/.test(e)), `Vista previa contra catálogo actual: ${etiquetas.slice(0, 3).join(' · ')}`);

@@ -6,6 +6,7 @@ import { pesos } from '../lib/format';
 import { esDireccion } from '../lib/permisos';
 import { compararCatalogo, leerCatalogo, type Comparacion } from '../lib/importarCatalogo';
 import { leerHojas } from '../lib/leerExcel';
+import { leerStock, type FilaStock } from '../lib/importarStock';
 import type { Producto } from '../lib/types';
 import Modal from '../components/Modal';
 import TipoCambioAviso from '../components/TipoCambioAviso';
@@ -13,6 +14,8 @@ import { cargarTipoCambio, dolares, enDolares, type TipoCambio } from '../lib/ti
 import { useEffect } from 'react';
 
 interface Vista { filas: Comparacion[]; errores: string[]; avisos: string[]; archivo: string }
+interface VistaStockT { filas: FilaStock[]; errores: string[]; avisos: string[]; archivo: string; hoja: string | null }
+interface EnCeroT { codigo: number; nombre: string }
 
 export default function Catalogo() {
   const { perfil } = useAuth();
@@ -32,6 +35,10 @@ export default function Catalogo() {
   const [editar, setEditar] = useState<Producto | 'nuevo' | null>(null);
   const [stock, setStock] = useState<Producto | null>(null);
   const [vista, setVista] = useState<Vista | null>(null);
+  const [vistaStock, setVistaStock] = useState<VistaStockT | null>(null);
+  const [enCero, setEnCero] = useState<EnCeroT[] | null>(null);
+  const [precio, setPrecio] = useState<Producto | null>(null);
+  const [soloCero, setSoloCero] = useState(false);
   const [msg, setMsg] = useState('');
 
   const filas = useMemo(() => {
@@ -39,12 +46,21 @@ export default function Catalogo() {
     const t = busca.trim().toLowerCase();
     return datos.productos.filter((p) =>
       (!t || String(p.codigo).startsWith(t) || t.split(/\s+/).every((w) => p.nombre.toLowerCase().includes(w))) &&
-      (!soloAlertas || (p.stock_minimo > 0 && (datos.disp.get(p.codigo)?.disponible ?? p.stock) <= p.stock_minimo)));
-  }, [datos, busca, soloAlertas]);
+      (!soloAlertas || (p.stock_minimo > 0 && (datos.disp.get(p.codigo)?.disponible ?? p.stock) <= p.stock_minimo)) &&
+      (!soloCero || (p.activo && p.stock === 0)));
+  }, [datos, busca, soloAlertas, soloCero]);
 
   if (cargando || !datos) return <div className="cargando">Cargando catálogo…</div>;
   const disponible = (p: Producto) => datos.disp.get(p.codigo)?.disponible ?? p.stock;
   const alertas = datos.productos.filter((p) => p.activo && p.stock_minimo > 0 && disponible(p) <= p.stock_minimo);
+
+  async function leerArchivoStock(file: File) {
+    setMsg('');
+    try {
+      const r = leerStock(await leerHojas(await file.arrayBuffer()));
+      setVistaStock({ ...r, archivo: file.name });
+    } catch (e) { setMsg('No pude leer el archivo: ' + (e as Error).message); }
+  }
 
   async function leerArchivo(file: File) {
     setMsg('');
@@ -59,10 +75,11 @@ export default function Catalogo() {
     <div>
       <div className="fila entre">
         <h1>Catálogo <span className="muted">({datos.productos.filter((p) => p.activo).length} artículos de venta)</span></h1>
-        {dir && (
+        {puedeStock && (
           <div className="fila">
-            <label className="btn sec">📥 Importar Excel<input type="file" accept=".xlsx" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) leerArchivo(f); }} /></label>
-            <button className="btn" onClick={() => setEditar('nuevo')}>+ Agregar insumo</button>
+            <label className="btn sec">📦 Importar stock (Excel)<input aria-label="Archivo de stock" type="file" accept=".xlsx" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) leerArchivoStock(f); }} /></label>
+            {dir && <label className="btn sec">📥 Importar catálogo (Excel)<input aria-label="Archivo del catálogo" type="file" accept=".xlsx" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) leerArchivo(f); }} /></label>}
+            {dir && <button className="btn" onClick={() => setEditar('nuevo')}>+ Agregar insumo</button>}
           </div>
         )}
       </div>
@@ -74,6 +91,7 @@ export default function Catalogo() {
       <div className="tarjeta fila">
         <input className="caja" style={{ flex: 2, minWidth: 200 }} placeholder="Buscar por código o nombre…" value={busca} onChange={(e) => setBusca(e.target.value)} />
         {puedeStock && <label className="fila" style={{ gap: 6 }}><input type="checkbox" checked={soloAlertas} onChange={(e) => setSoloAlertas(e.target.checked)} /> Solo alertas de stock</label>}
+        {puedeStock && <label className="fila" style={{ gap: 6 }}><input type="checkbox" checked={soloCero} onChange={(e) => setSoloCero(e.target.checked)} /> Solo en cero</label>}
       </div>
       <div className="tarjeta tabla-caja">
         <table className="tabla">
@@ -105,6 +123,7 @@ export default function Catalogo() {
                     <td className="num">{util != null && Number(p.precio_lista) > 0 ? `${((util / Number(p.precio_lista)) * 100).toFixed(1)}%` : '—'}</td></>}
                   {puedeStock && <td style={{ whiteSpace: 'nowrap' }}>
                     <button className="btn texto chico" onClick={() => setStock(p)}>Stock</button>
+                    {Number(p.precio_lista) === 0 && <button className="btn texto chico" onClick={() => setPrecio(p)}>Poner precio</button>}
                     {dir && <button className="btn texto chico" onClick={() => setEditar(p)}>Editar</button>}
                   </td>}
                 </tr>
@@ -118,6 +137,9 @@ export default function Catalogo() {
       {editar && <EditarProducto p={editar === 'nuevo' ? null : editar} costo={editar === 'nuevo' ? undefined : datos.costos.get(editar.codigo)}
         onCerrar={(m) => { setEditar(null); if (m) { setMsg(m); recargar(); } }} />}
       {stock && <AjusteStock p={stock} onCerrar={(m) => { setStock(null); if (m) { setMsg(m); recargar(); } }} />}
+      {vistaStock && <VistaStock v={vistaStock} productos={datos.productos} onCerrar={(m, cero) => { setVistaStock(null); if (m) { setMsg(m); recargar(); } if (cero?.length) setEnCero(cero); }} />}
+      {enCero && <EnCero lista={enCero} productos={datos.productos} onStock={(p) => setStock(p)} onCerrar={() => { setEnCero(null); recargar(); }} />}
+      {precio && <PonerPrecio p={precio} onCerrar={(m) => { setPrecio(null); if (m) { setMsg(m); recargar(); } }} />}
       {vista && <VistaPrevia vista={vista} onCerrar={(m) => { setVista(null); if (m) { setMsg(m); recargar(); } }} />}
     </div>
   );
@@ -240,6 +262,109 @@ function AjusteStock({ p, onCerrar }: { p: Producto; onCerrar: (msg?: string) =>
       </div>
       {error && <div className="errores">{error}</div>}
       <div className="fila" style={{ justifyContent: 'flex-end', marginTop: 12 }}><button className="btn sec" onClick={() => onCerrar()}>Cancelar</button><button className="btn" onClick={guardar} disabled={!motivo.trim()}>Guardar</button></div>
+    </Modal>
+  );
+}
+
+/** Vista previa de la importación de existencias: qué cambia, qué no existe y errores que bloquean. */
+function VistaStock({ v, productos, onCerrar }: { v: VistaStockT; productos: Producto[]; onCerrar: (msg?: string, enCero?: EnCeroT[]) => void }) {
+  const [motivo, setMotivo] = useState(`Conteo de existencias (${v.archivo})`);
+  const [error, setError] = useState(''); const [enviando, setEnviando] = useState(false);
+  const por = new Map(productos.map((p) => [p.codigo, p]));
+  const filas = v.filas.map((f) => ({ ...f, p: por.get(f.codigo) }));
+  const cambian = filas.filter((f) => f.p && f.p.stock !== f.stock);
+  const noExisten = filas.filter((f) => !f.p);
+  async function confirmar() {
+    setError(''); setEnviando(true);
+    const { data, error: e } = await supabase.rpc('importar_stock', { p_filas: v.filas, p_motivo: motivo });
+    setEnviando(false);
+    if (e) { setError(mensajeError(e)); return; }
+    const cero = data.en_cero as EnCeroT[];
+    onCerrar(`Existencias importadas: ${data.actualizados} actualizadas, ${data.sin_cambio} sin cambio.` +
+      (data.no_encontrados.length ? ` Códigos que no están en el catálogo: ${data.no_encontrados.join(', ')}.` : '') +
+      (cero.length ? ` ${cero.length} producto(s) quedaron en 0: corrobóralos.` : ''), cero);
+  }
+  return (
+    <Modal titulo="Importar existencias" onCerrar={() => onCerrar()} ancho>
+      <p>{v.hoja && <>Hoja «{v.hoja}» · </>}<span className="etiqueta en_espera">{cambian.length} cambian</span>{' '}
+        <span className="etiqueta">{filas.length - cambian.length - noExisten.length} sin cambio</span>{' '}
+        {noExisten.length > 0 && <span className="etiqueta cancelada">{noExisten.length} no están en el catálogo</span>}</p>
+      {v.errores.length > 0 && <div className="errores"><b>Corrige el Excel antes de importar:</b><ul>{v.errores.slice(0, 15).map((x) => <li key={x}>{x}</li>)}</ul></div>}
+      {v.avisos.length > 0 && <div className="aviso"><ul style={{ margin: 0, paddingLeft: 18 }}>{v.avisos.slice(0, 15).map((x) => <li key={x}>{x}</li>)}</ul></div>}
+      <div className="tabla-caja" style={{ maxHeight: 360, overflowY: 'auto' }}>
+        <table className="tabla">
+          <thead><tr><th>Código</th><th>Producto</th><th className="num">Antes</th><th className="num">Ahora</th></tr></thead>
+          <tbody>
+            {[...cambian, ...noExisten].map((f) => (
+              <tr key={f.codigo}><td><b>{f.codigo}</b></td><td>{f.p?.nombre ?? <span className="etiqueta cancelada">No está en el catálogo</span>}</td>
+                <td className="num">{f.p?.stock ?? '—'}</td><td className="num"><b>{f.stock}</b></td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted">Los productos que no vengan en el Excel conservan su existencia. Al terminar verás los que quedaron en 0 para corroborarlos.</p>
+      <div className="campo"><label htmlFor="is-motivo">Motivo *</label><input id="is-motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} /></div>
+      {error && <div className="errores">{error}</div>}
+      <div className="fila" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
+        <button className="btn sec" onClick={() => onCerrar()}>Cancelar</button>
+        <button className="btn" disabled={v.errores.length > 0 || !v.filas.length || !motivo.trim() || enviando} onClick={confirmar}>{enviando ? 'Importando…' : 'Importar existencias'}</button>
+      </div>
+    </Modal>
+  );
+}
+
+/** Después de importar: productos activos en 0 para que almacén corrobore (ajusta a mano o da de baja). */
+function EnCero({ lista, productos, onStock, onCerrar }: { lista: EnCeroT[]; productos: Producto[]; onStock: (p: Producto) => void; onCerrar: () => void }) {
+  const [bajas, setBajas] = useState<number[]>([]);
+  const [motivo, setMotivo] = useState('Ya no se maneja');
+  const [error, setError] = useState('');
+  async function baja(codigo: number) {
+    setError('');
+    const { error: e } = await supabase.rpc('baja_producto', { p_codigo: codigo, p_motivo: motivo });
+    if (e) setError(mensajeError(e)); else setBajas([...bajas, codigo]);
+  }
+  return (
+    <Modal titulo={`${lista.length} producto(s) quedaron en 0`} onCerrar={onCerrar} ancho>
+      <p className="muted">Corrobóralos: si sí hay, ajusta la existencia; si ya no se maneja, dalo de baja (queda inactivo y no aparece para cotizar; su historial se conserva).</p>
+      <div className="campo" style={{ maxWidth: 360 }}><label htmlFor="ec-baja">Motivo para dar de baja</label><input id="ec-baja" value={motivo} onChange={(e) => setMotivo(e.target.value)} /></div>
+      <div className="tabla-caja" style={{ maxHeight: 380, overflowY: 'auto' }}>
+        <table className="tabla">
+          <thead><tr><th>Código</th><th>Producto</th><th /></tr></thead>
+          <tbody>{lista.map((x) => {
+            const p = productos.find((y) => y.codigo === x.codigo);
+            return (
+              <tr key={x.codigo}><td><b>{x.codigo}</b></td><td>{x.nombre}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{bajas.includes(x.codigo) ? <span className="etiqueta inactivo">dado de baja</span> : <>
+                  {p && <button className="btn texto chico" onClick={() => onStock(p)}>Ajustar stock</button>}
+                  <button className="btn texto chico" disabled={!motivo.trim()} onClick={() => baja(x.codigo)}>Dar de baja</button></>}</td></tr>
+            );
+          })}</tbody>
+        </table>
+      </div>
+      {error && <div className="errores">{error}</div>}
+      <div className="fila" style={{ justifyContent: 'flex-end', marginTop: 12 }}><button className="btn" onClick={onCerrar}>Listo</button></div>
+    </Modal>
+  );
+}
+
+/** Artículo sin precio (p. ej. 621 y 1000): almacén pone el primer precio y queda activo. Cambios después: dirección. */
+function PonerPrecio({ p, onCerrar }: { p: Producto; onCerrar: (msg?: string) => void }) {
+  const [precio, setPrecio] = useState('');
+  const [motivo, setMotivo] = useState('');
+  const [error, setError] = useState('');
+  async function guardar() {
+    const { error: e } = await supabase.rpc('poner_precio_inicial', { p_codigo: p.codigo, p_precio: Number(precio), p_motivo: motivo });
+    if (e) setError(mensajeError(e)); else onCerrar(`Precio de ${p.codigo} guardado: ${pesos(Number(precio))}. Ya se puede cotizar.`);
+  }
+  return (
+    <Modal titulo={`Poner precio · ${p.codigo}`} onCerrar={() => onCerrar()}>
+      <p className="muted">{p.nombre}</p>
+      <div className="rejilla-2">
+        <div className="campo"><label htmlFor="pp-precio">Precio de lista (MXN) *</label><input id="pp-precio" type="number" min={0} step="0.01" value={precio} onChange={(e) => setPrecio(e.target.value)} /></div>
+        <div className="campo"><label htmlFor="pp-motivo">Motivo</label><input id="pp-motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Precio del proveedor…" /></div>
+      </div>
+      {error && <div className="errores">{error}</div>}
+      <div className="fila" style={{ justifyContent: 'flex-end', marginTop: 12 }}><button className="btn sec" onClick={() => onCerrar()}>Cancelar</button><button className="btn" disabled={!(Number(precio) > 0)} onClick={guardar}>Guardar precio</button></div>
     </Modal>
   );
 }

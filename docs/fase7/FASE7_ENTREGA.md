@@ -143,3 +143,13 @@ Pruebas: base 16_casos_eliminar_cliente (10) y 17_casos_prospectos_contado (15);
   autorizar financiado, consumo, A8, CONTPAQi, cuentas por vencer, stock mínimo, reasignar). Se actualizan al abrir la checklist y se
   marcan solos cuando ya no hay pendiente (lo que marcó la persona se respeta). Mapa «Cómo se conecta» en Checklist.
 Pruebas: 18_casos_cadena_stock (18), e2e/cadena.smoke.mjs (9).
+
+## Ajuste: importar existencias y precio inicial (script 24, 2026-12-09)
+
+- Catálogo › «Importar stock (Excel)» (almacén y dirección): busca encabezados CÓDIGO/CLAVE y EXISTENCIA/STOCK/CANTIDAD, vista previa,
+  `importar_stock` (movimiento «importacion»), avisa códigos que no están en el catálogo y lista los productos activos en 0 para
+  corroborar («Ajustar stock» o «Dar de baja» = inactivo con `baja_producto`). Filtro «Solo en cero».
+- «Poner precio» (`poner_precio_inicial`): almacén o dirección, solo para artículos en $0 (621 y 1000); los cambios de precio siguen
+  siendo de dirección.
+- La carga inicial del catálogo se entrega aparte (trae costos, no va al repo): usa `importar_productos` a nombre del director.
+Pruebas: 19_casos_importar_stock (13), e2e/stock.smoke.mjs (8), vitest importarStock (3).

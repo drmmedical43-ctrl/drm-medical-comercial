@@ -58,7 +58,7 @@ export interface HistorialCredito {
   saldo_abierto: number; vencidas: number; saldo_vencido: number; recomendacion: 'precaucion' | 'favorable' | 'revisar' | 'sin_historial'; saldo_a_favor: number;
 }
 export interface KpiCobranza {
-  desde: string; hasta: string; cobrado: number; num_pagos: number; anticipos: number; cuentas_liquidadas: number; clientes_que_liquidaron: number;
+  desde: string; hasta: string; cobrado: number; num_pagos: number; saldo_favor_aplicado: number; anticipos: number; cuentas_liquidadas: number; clientes_que_liquidaron: number;
   creditos_nuevos: number; creditos_aceptados: number; creditos_no_aceptados: number; cartera_abierta: number; cuentas_abiertas: number;
   saldo_vencido: number; por_vencer: number; vencidas: number; extremas: number; en_revision: number;
 }

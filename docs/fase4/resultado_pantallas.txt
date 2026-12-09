@@ -13,7 +13,10 @@ PASA   R3: el crédito nuevo muestra «requiere autorización especial» con el 
 PASA   Historial: $69,600 abierto sin liquidar → recomendación «Precaución»
 PASA   R3: «Aceptar» bloqueado hasta dar la autorización especial
 PASA   R3: Cobranza da la autorización especial con motivo
+PASA   Saldo a favor: sin anotar la decisión del cliente no se puede autorizar
+PASA   Saldo a favor: Cobranza aplica $1,000 a una cuenta del mismo cliente con la decisión del cliente
 PASA   gerente_comercial no ve botones para decidir ni para R3
+PASA   gerente_comercial ve los saldos a favor pero no autoriza su uso
 PASA   gerente_comercial no puede restructurar
 PASA   KPI Día: 2026-12-08 a 2026-12-08
 PASA   KPI Semana: del lunes a hoy
@@ -29,4 +32,4 @@ PASA   Recorte a 11 piezas: manda solo cantidades (precio congelado)
 PASA   «Enterado» marca el aviso como visto
 PASA   El vendedor no tiene Cobranza en su menú
 
-30 de 30 casos de pantalla pasan
+33 de 33 casos de pantalla pasan

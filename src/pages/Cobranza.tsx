@@ -11,7 +11,7 @@ import type { Cliente, Credito, EstadoPapeleria, HistorialCredito, KpiCobranza, 
 import Modal from '../components/Modal';
 import DetalleSolicitud from '../components/DetalleSolicitud';
 
-type Pestana = 'cuentas' | 'creditos' | 'kpi';
+type Pestana = 'cuentas' | 'creditos' | 'favor' | 'kpi';
 
 /** Cobranza: cuentas seccionadas 30/60/90/otros, «Créditos nuevos» y KPI. El saldo nunca se captura: lo calcula la vista. */
 export default function Cobranza() {
@@ -28,10 +28,12 @@ export default function Cobranza() {
         <button className={pestana === 'creditos' ? 'activo' : ''} onClick={() => setPestana('creditos')}>
           Créditos nuevos {enRevision ? <span className="etiqueta por_vencer">{enRevision}</span> : null}
         </button>
+        <button className={pestana === 'favor' ? 'activo' : ''} onClick={() => setPestana('favor')}>Saldos a favor</button>
         <button className={pestana === 'kpi' ? 'activo' : ''} onClick={() => setPestana('kpi')}>KPI</button>
       </div>
       {pestana === 'cuentas' && <Cuentas />}
       {pestana === 'creditos' && <CreditosNuevos onCambio={recargar} />}
+      {pestana === 'favor' && <SaldosFavor />}
       {pestana === 'kpi' && <Kpis />}
     </div>
   );
@@ -340,6 +342,81 @@ function TarjetaCredito({ f, abierto, onAbrir, onCambio }: { f: FilaCredito; abi
   );
 }
 
+// ---------------------------------------------------------------- Saldos a favor
+interface SaldoFavor { id: number; cliente_id: number; cliente: string; folio: string; monto: number; aplicado: number; devuelto: number; disponible: number; creado_en: string }
+
+/** Regla 2026-12-09: el cliente decide (aplicar a otra cuenta suya o devolver) y Cobranza lo autoriza. */
+function SaldosFavor() {
+  const { perfil } = useAuth();
+  const decide = decideCredito(perfil?.rol);
+  const { datos, recargar } = useCarga(async () => {
+    const [saldos, cuentas] = await Promise.all([
+      q<SaldoFavor[]>(supabase.from('v_saldos_favor').select('*').order('id', { ascending: false })),
+      q<CuentaCobranza[]>(supabase.from('v_cobranza_cuentas').select('*').gt('saldo', 0).eq('provisional', false)),
+    ]);
+    return { saldos, cuentas };
+  });
+  const [sel, setSel] = useState<number | null>(null);
+  const [tipo, setTipo] = useState<'aplicacion' | 'devolucion'>('aplicacion');
+  const [monto, setMonto] = useState(''); const [cuenta, setCuenta] = useState(''); const [decision, setDecision] = useState('');
+  const [error, setError] = useState(''); const [msg, setMsg] = useState('');
+  if (!datos) return <div className="cargando">Cargando…</div>;
+  async function usar(f: SaldoFavor) {
+    setError(''); setMsg('');
+    const { error: e } = await supabase.rpc('usar_saldo_favor', { p_saldo_favor: f.id, p_tipo: tipo, p_monto: Number(monto), p_cuenta: tipo === 'aplicacion' ? Number(cuenta) : null, p_decision_cliente: decision });
+    if (e) { setError(mensajeError(e)); return; }
+    setMsg(tipo === 'aplicacion' ? 'Saldo a favor aplicado a la cuenta.' : 'Devolución registrada.'); setMonto(''); setDecision(''); setCuenta(''); setSel(null); recargar();
+  }
+  return (
+    <>
+      <div className="tarjeta muted">El sobrante del anticipo queda a favor del cliente. El cliente decide si se aplica a otra de sus cuentas o se le devuelve; Cobranza o Director lo autorizan.</div>
+      {msg && <div className="exito">{msg}</div>}
+      <div className="tarjeta tabla-caja">
+        <table className="tabla">
+          <thead><tr><th>Cliente</th><th>Origen</th><th className="num">Saldo a favor</th><th className="num">Aplicado</th><th className="num">Devuelto</th><th className="num">Disponible</th><th /></tr></thead>
+          <tbody>
+            {datos.saldos.length === 0 && <tr><td colSpan={7} className="muted">Sin saldos a favor.</td></tr>}
+            {datos.saldos.map((f) => (
+              <tr key={f.id}>
+                <td>{f.cliente}</td><td>{f.folio}<div className="muted">{fecha(f.creado_en)}</div></td>
+                <td className="num">{pesos(f.monto)}</td><td className="num">{pesos(f.aplicado)}</td><td className="num">{pesos(f.devuelto)}</td><td className="num"><b>{pesos(f.disponible)}</b></td>
+                <td>{decide && Number(f.disponible) > 0 && <button className="btn sec chico" onClick={() => { setSel(sel === f.id ? null : f.id); setMonto(String(f.disponible)); }}>Usar</button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {sel && (() => {
+        const f = datos.saldos.find((x) => x.id === sel)!;
+        const suyas = datos.cuentas.filter((c) => c.cliente_id === f.cliente_id);
+        return (
+          <div className="tarjeta celeste">
+            <b>Saldo a favor de {f.cliente}: {pesos(f.disponible)} disponible</b>
+            <div className="fila" style={{ marginTop: 8 }}>
+              <div className="segmentos">
+                <button className={tipo === 'aplicacion' ? 'activo' : ''} onClick={() => setTipo('aplicacion')}>Aplicar a una cuenta</button>
+                <button className={tipo === 'devolucion' ? 'activo' : ''} onClick={() => setTipo('devolucion')}>Devolver al cliente</button>
+              </div>
+              {tipo === 'aplicacion' && (
+                <select className="caja" style={{ maxWidth: 260 }} aria-label="Cuenta a la que se aplica" value={cuenta} onChange={(e) => setCuenta(e.target.value)}>
+                  <option value="">{suyas.length ? 'Cuenta del cliente…' : 'El cliente no tiene cuentas con saldo'}</option>
+                  {suyas.map((c) => <option key={c.id} value={c.id}>{c.folio} · saldo {pesos(c.saldo)}</option>)}
+                </select>
+              )}
+              <input className="caja" style={{ maxWidth: 150 }} type="number" min={0} step="0.01" aria-label="Monto a usar" value={monto} onChange={(e) => setMonto(e.target.value)} />
+            </div>
+            <div className="fila" style={{ marginTop: 8 }}>
+              <input className="caja" style={{ flex: 1, minWidth: 220 }} placeholder="Qué decidió el cliente (obligatorio)" value={decision} onChange={(e) => setDecision(e.target.value)} />
+              <button className="btn" disabled={!(Number(monto) > 0) || !decision.trim() || (tipo === 'aplicacion' && !cuenta)} onClick={() => usar(f)}>Autorizar</button>
+            </div>
+          </div>
+        );
+      })()}
+      {error && <div className="errores">{error}</div>}
+    </>
+  );
+}
+
 // ---------------------------------------------------------------- KPI
 const PERIODOS: { clave: TipoPeriodo; texto: string }[] = [
   { clave: 'dia', texto: 'Día' }, { clave: 'semana', texto: 'Semana' }, { clave: 'mes', texto: 'Mes' }, { clave: 'personalizado', texto: 'Personalizado' },
@@ -373,7 +450,7 @@ function Kpis() {
           <div className="rejilla">
             <div className="kpi"><div className="k-t">Cobrado (abonos y liquidaciones)</div><div className="k-v">{pesos(k.cobrado)}</div><div className="k-s">{k.num_pagos} pago(s)</div></div>
             <div className="kpi"><div className="k-t">Clientes que liquidaron</div><div className="k-v">{k.clientes_que_liquidaron}</div><div className="k-s">{k.cuentas_liquidadas} cuenta(s) liquidada(s)</div></div>
-            <div className="kpi"><div className="k-t">Anticipos aplicados</div><div className="k-v">{pesos(k.anticipos)}</div></div>
+            <div className="kpi"><div className="k-t">Anticipos aplicados</div><div className="k-v">{pesos(k.anticipos)}</div>{Number(k.saldo_favor_aplicado) > 0 && <div className="k-s">+ {pesos(k.saldo_favor_aplicado)} de saldo a favor (no es cobro nuevo)</div>}</div>
             <div className="kpi"><div className="k-t">Créditos nuevos</div><div className="k-v">{k.creditos_nuevos}</div><div className="k-s">{k.creditos_aceptados} aceptado(s) · {k.creditos_no_aceptados} no aceptado(s)</div></div>
           </div>
           <h3>Hoy</h3>

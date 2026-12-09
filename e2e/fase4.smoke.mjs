@@ -66,6 +66,7 @@ async function sesion(page, rol) {
     const filtraId = (arr, campo = 'id') => { const v = p(campo); if (!v) return arr; if (v.startsWith('eq.')) return arr.filter((x) => String(x[campo]) === v.slice(3)); if (v.startsWith('in.')) { const ids = v.slice(4, -1).split(','); return arr.filter((x) => ids.includes(String(x[campo]))); } return arr; };
     if (t === 'perfiles') return send(p('id') ? perfiles.filter((x) => x.id === uid) : perfiles);
     if (t === 'clientes') return send(filtraId(clientes));
+    if (t === 'v_saldos_favor') return send([{ id: 1, cliente_id: 1, cliente: 'Hospital R3', folio: 'FACT-0020', monto: 2520, aplicado: 0, devuelto: 0, disponible: 2520, creado_en: '2026-12-08T18:00:00Z' }]);
     if (t === 'v_cobranza_cuentas') return send(rol === 'vendedor' ? [] : filtraId(cuentas));
     if (t === 'cobranza_pagos' || t === 'cobranza_restructuras') return send([]);
     if (t === 'creditos') {
@@ -91,7 +92,8 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
   await page.goto(BASE + '/');
   await page.getByRole('heading', { name: 'Cobranza' }).waitFor();
   ok(page.url().endsWith('/cobranza'), 'Cobranza abre en su pantalla de trabajo (Cobranza)');
-  ok(await page.getByText('1 cuenta(s) EXTREMA').count() === 1, 'Aviso de cuentas EXTREMA arriba de la lista');
+  await page.getByText(/FACT-0013/).first().waitFor();
+  ok(await page.getByText('1 cuenta(s) EXTREMA', { exact: false }).count() === 1, 'Aviso de cuentas EXTREMA arriba de la lista');
   ok(await page.getByRole('cell', { name: /FACT-0013/ }).count() === 1 && await page.getByRole('cell', { name: /FACT-0012/ }).count() === 0, 'Sección 30 días muestra solo sus cuentas (la de 90 va en su sección)');
   ok(await page.getByText('EXTREMA · 10 d sin ningún pago').count() === 1, 'La alerta EXTREMA se muestra tal como la derivó la vista');
   await page.screenshot({ path: `${OUT}/10_cobranza_cuentas_30_dias.png`, fullPage: true });
@@ -149,6 +151,25 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
   await page.close();
 }
 
+// ---------- Saldo a favor: el cliente decide, Cobranza autoriza ----------
+{
+  rpcs = [];
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await sesion(page, 'cobranza');
+  await page.goto(BASE + '/cobranza');
+  await page.getByRole('button', { name: 'Saldos a favor' }).click();
+  await page.getByRole('button', { name: 'Usar' }).click();
+  await page.getByLabel('Cuenta a la que se aplica').selectOption({ label: 'FACT-0013 · saldo $20,000.00' });
+  await page.getByLabel('Monto a usar').fill('1000');
+  ok(await page.getByRole('button', { name: 'Autorizar' }).isDisabled(), 'Saldo a favor: sin anotar la decisión del cliente no se puede autorizar');
+  await page.getByPlaceholder('Qué decidió el cliente (obligatorio)').fill('El cliente pidió aplicarlo a su factura');
+  await page.screenshot({ path: `${OUT}/15_cobranza_saldo_a_favor.png`, fullPage: true });
+  await page.getByRole('button', { name: 'Autorizar' }).click(); await page.waitForTimeout(300);
+  const us = rpcs.find((x) => x.fn === 'usar_saldo_favor');
+  ok(us && us.body.p_tipo === 'aplicacion' && us.body.p_monto === 1000 && us.body.p_cuenta === 1 && us.body.p_decision_cliente.startsWith('El cliente'), 'Saldo a favor: Cobranza aplica $1,000 a una cuenta del mismo cliente con la decisión del cliente');
+  await page.close();
+}
+
 // ---------- Gerente comercial: ve, pero no decide ni restructura ----------
 {
   rpcs = [];
@@ -159,6 +180,9 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
   await page.getByText('FACT-0013').first().click();
   await page.getByText('Solo Cobranza o Director deciden créditos y dan la autorización especial.').waitFor();
   ok(await page.getByRole('button', { name: 'Aceptar', exact: true }).count() === 0 && await page.getByRole('button', { name: 'Dar autorización especial' }).count() === 0, 'gerente_comercial no ve botones para decidir ni para R3');
+  await page.getByRole('button', { name: 'Saldos a favor' }).click();
+  await page.getByText('FACT-0020').waitFor();
+  ok(await page.getByRole('button', { name: 'Usar' }).count() === 0, 'gerente_comercial ve los saldos a favor pero no autoriza su uso');
   await page.getByRole('button', { name: 'Cuentas' }).click();
   await page.getByRole('cell', { name: /FACT-0013/ }).click();
   await page.getByText('Registrar pago').waitFor();

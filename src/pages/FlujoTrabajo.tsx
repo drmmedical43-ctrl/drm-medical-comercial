@@ -87,7 +87,8 @@ function CubrirMontoMenor({ cr, s, onCambio }: { cr: Credito; s: Solicitud; onCa
   const totalRecorte = Math.round((sub + (esFactura ? Math.round(sub * 16) / 100 : 0)) * 100) / 100;
   const financiado = modo === 'anticipo' ? Number(s.total) - Number(anticipo || 0) : totalRecorte - Number(s.anticipo);
   const alcanza = financiado <= Number(cr.monto_aprobado) + 0.001;
-  const nivel = nivelCredito(financiado);
+  // Regla 2026-12-09: ya aprobado, si baja a $10,000 o menos se abre igual con nivel C (la base decide).
+  const nivel = nivelCredito(financiado) === 'contado' ? 'C' : nivelCredito(financiado);
 
   async function cubrir() {
     setError('');
@@ -120,7 +121,7 @@ function CubrirMontoMenor({ cr, s, onCambio }: { cr: Credito; s: Solicitud; onCa
           ))}</tbody>
         </table>
       )}
-      <p className={alcanza ? 'muted' : 'errores'}>Financiado quedaría en <b>{pesos(financiado)}</b>{alcanza ? ` · nivel ${nivel}${PLAZO[nivel] ? `, ${PLAZO[nivel]} días` : ' (contado)'}` : ` · aún pasa del aprobado por ${pesos(financiado - Number(cr.monto_aprobado))}`}</p>
+      <p className={alcanza ? 'muted' : 'errores'}>Financiado quedaría en <b>{pesos(financiado)}</b>{alcanza ? ` · nivel ${nivel}${`, ${PLAZO[nivel]} días`}` : ` · aún pasa del aprobado por ${pesos(financiado - Number(cr.monto_aprobado))}`}</p>
       <div className="fila">
         <input className="caja" style={{ flex: 1, minWidth: 200 }} placeholder="Motivo (p. ej. «el cliente da $8,000 más»)" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
         <button className="btn" disabled={!alcanza || !motivo.trim()} onClick={cubrir}>Cubrir diferencia</button>

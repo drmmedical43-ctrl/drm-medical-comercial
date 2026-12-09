@@ -24,6 +24,8 @@ end $$;
 
 -- La tabla solo la escribe la Edge Function (service_role); en la app es de solo lectura.
 revoke insert, update, delete on public.tipo_cambio from authenticated, anon;
+-- En proyectos nuevos de Supabase la service_role no recibe permisos sobre tablas creadas por SQL: se le dan aquí.
+grant select, insert, update on public.tipo_cambio to service_role;
 grant execute on function public.tipo_cambio_vigente(date) to authenticated;
 
 -- Actualización diaria automática (12:30 de Mazatlán, de lunes a viernes; Banxico publica el FIX a las 12:00 de CDMX).

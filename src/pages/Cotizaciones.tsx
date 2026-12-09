@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase, mensajeError } from '../lib/supabase';
+import { supabase, mensajeError, errorFuncion } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { cargarClientes, cargarPerfiles, cargarProductos, q, useCarga } from '../lib/datos';
 import { ESTADO_COT, fecha, pesos } from '../lib/format';
@@ -131,6 +131,10 @@ function EditorCotizacion({ id, onSalir }: { id: number | null; onSalir: () => v
           <button className="btn marino" onClick={() => setCompartir(true)}>📄 Documento formal · PNG, WhatsApp y correo</button>
         </div>
       )}
+      {guardada && guardada.estado !== 'cancelada' && (() => {
+        const cli = datos.clientes.find((c) => c.id === guardada.cliente_id);
+        return cli?.correo?.trim() ? <EnviarPorCorreo cot={guardada} correo={cli.correo.trim()} cliente={cli.nombre} renglones={renglones} /> : null;
+      })()}
       {compartir && guardada && (() => {
         const cli = datos.clientes.find((c) => c.id === guardada.cliente_id);
         return cli ? <CompartirDocumento onCerrar={() => setCompartir(false)} d={{
@@ -177,6 +181,50 @@ function EditorCotizacion({ id, onSalir }: { id: number | null; onSalir: () => v
           <p className="muted" style={{ margin: 0 }}>La solicitud hereda los precios de esta cotización (con su descuento) y los congela.</p>
           {guardada.vendedor_id === perfil?.id && <button className="btn marino" onClick={() => nav(`/solicitudes?cotizacion=${guardada.id}`)}>Generar solicitud →</button>}
         </div>
+      )}
+    </div>
+  );
+}
+
+interface Envio { fecha: string; enviado_por: string; correo: string; resultado: 'exito' | 'error'; detalle: string | null }
+
+/** Envía la cotización al correo del cliente (Edge Function «enviar-cotizacion» con Resend) y muestra los envíos. */
+function EnviarPorCorreo({ cot, correo, cliente, renglones }: { cot: Cotizacion; correo: string; cliente: string; renglones: Renglon[] }) {
+  const [enviando, setEnviando] = useState(false);
+  const [msg, setMsg] = useState(''); const [error, setError] = useState('');
+  const [envios, setEnvios] = useState<Envio[]>([]);
+  const cargar = () => { supabase.rpc('envios_cotizacion', { p_id: cot.id }).then(({ data }) => setEnvios((data as Envio[]) ?? [])); };
+  useEffect(cargar, [cot.id]);
+
+  async function enviar() {
+    setMsg(''); setError(''); setEnviando(true);
+    const { data, error: ef } = await supabase.functions.invoke('enviar-cotizacion', { body: {
+      cotizacion_id: cot.id, correo, folio: cot.folio, cliente,
+      productos: renglones.map((r) => ({ descripcion: r.descripcion, cantidad: r.cantidad, precio: r.precio_aplicado })),
+      total: Number(cot.total),
+    } });
+    setEnviando(false);
+    if (ef || !data?.ok) setError(ef ? await errorFuncion(ef, 'enviar-cotizacion') : (data?.error ?? 'No se pudo enviar.'));
+    else setMsg(`Cotización ${cot.folio} enviada a ${data.correo}.`);
+    cargar();
+  }
+
+  return (
+    <div className="tarjeta" data-testid="enviar-correo">
+      <div className="fila entre">
+        <span className="muted">Enviar la cotización al correo del cliente: <b>{correo}</b></span>
+        <button className="btn" onClick={enviar} disabled={enviando}>{enviando ? 'Enviando…' : '✉ Enviar por correo'}</button>
+      </div>
+      {msg && <div className="exito">{msg}</div>}
+      {error && <div className="errores">{error}</div>}
+      {envios.length > 0 && (
+        <table className="tabla" style={{ marginTop: 8 }}>
+          <thead><tr><th>Fecha y hora</th><th>Envió</th><th>Correo</th><th>Resultado</th></tr></thead>
+          <tbody>{envios.map((e, i) => (
+            <tr key={i}><td>{new Date(e.fecha).toLocaleString('es-MX')}</td><td>{e.enviado_por}</td><td>{e.correo}</td>
+              <td>{e.resultado === 'exito' ? '✓ Enviado' : <span title={e.detalle ?? ''}>✗ Error{e.detalle ? `: ${e.detalle}` : ''}</span>}</td></tr>
+          ))}</tbody>
+        </table>
       )}
     </div>
   );

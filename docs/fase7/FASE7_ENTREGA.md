@@ -159,3 +159,12 @@ Pruebas: 19_casos_importar_stock (13), e2e/stock.smoke.mjs (8), vitest importarS
 - Facturación muestra «Cotizaciones confirmadas por facturar»: solo las confirmadas que aún no tienen solicitud, para no duplicar facturas. «Facturar» abre la solicitud ya cargada.
 - Cantidades vacías con «1» de ejemplo; no se guarda un renglón en 0.
 - «Nota para cobranza» del vendedor en la solicitud (script `25_nota_vendedor.sql`, correr después del 24).
+
+## Ajuste: enviar cotización por correo con Resend (script 26)
+1. Correr `supabase/v12/26_envio_correo_cotizacion.sql` (después del 25).
+2. Secretos en Supabase › Edge Functions › Secrets:
+   - `RESEND_API_KEY` (la llave de Resend; nunca va en el código ni en la app).
+   - `RESEND_CORREO_PRUEBA`: el correo con el que te registraste en Resend. En modo prueba es el único destino permitido.
+   - Para producción (después): `RESEND_MODO=produccion` y `RESEND_REMITENTE="DRM Medical <cotizaciones@tudominio>"` con el dominio verificado en Resend.
+3. Publicar la función `enviar-cotizacion` (Via Editor: escribir el nombre antes de Deploy y pegar `enviar-cotizacion-un-archivo.ts`). Remitente de prueba: `onboarding@resend.dev`.
+4. En Cotizaciones aparece «✉ Enviar por correo» solo si el cliente tiene correo. Cada intento queda en bitácora (quién, a qué correo, fecha y hora, éxito o error) y se ve en la misma cotización.

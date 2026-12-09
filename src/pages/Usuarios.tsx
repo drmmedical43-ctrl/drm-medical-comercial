@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { supabase, mensajeError } from '../lib/supabase';
+import { supabase, mensajeError, errorFuncion } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { cargarPerfiles, useCarga } from '../lib/datos';
 import { ROL_TXT } from '../lib/format';
@@ -85,15 +85,6 @@ function generarPassword() {
   return Array.from(r, (n) => letras[n % letras.length]).join('');
 }
 
-async function errorFuncion(e: unknown): Promise<string> {
-  const ctx = (e as { context?: Response }).context;
-  if (ctx && typeof ctx.json === 'function') {
-    try { const j = await ctx.json(); if (j?.error) return j.error; } catch { /* sin cuerpo */ }
-  }
-  const m = (e as Error).message ?? String(e);
-  if (/Failed to send|not found|404/i.test(m)) return 'No se pudo llamar la función crear-usuario. ¿Ya está publicada en Supabase?';
-  return m;
-}
 
 function NuevoUsuario({ esDirector, onCerrar }: { esDirector: boolean; onCerrar: (m?: string) => void }) {
   const [nombre, setNombre] = useState('');
@@ -115,7 +106,7 @@ function NuevoUsuario({ esDirector, onCerrar }: { esDirector: boolean; onCerrar:
     if (password.length < 8) { setError('La contraseña temporal debe tener al menos 8 caracteres.'); return; }
     setGuardando(true);
     const { data, error: ef } = await supabase.functions.invoke('crear-usuario', { body: { correo: correo.trim(), password, nombre: nombre.trim() } });
-    if (ef || !data?.id) { setError(ef ? await errorFuncion(ef) : (data?.error ?? 'No se pudo crear la cuenta.')); setGuardando(false); return; }
+    if (ef || !data?.id) { setError(ef ? await errorFuncion(ef, 'crear-usuario') : (data?.error ?? 'No se pudo crear la cuenta.')); setGuardando(false); return; }
     const { error: e } = await supabase.rpc('admin_guardar_usuario', { p_id: data.id, p_nombre: nombre.trim(), p_rol: rol, p_activo: true, p_motivo: motivo });
     setGuardando(false);
     if (e) { setError(`La cuenta se creó, pero falta asignar el puesto: ${mensajeError(e)}. Búscala en la lista como pendiente y edítala.`); return; }

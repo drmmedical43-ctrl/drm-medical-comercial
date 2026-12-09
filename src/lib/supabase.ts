@@ -22,3 +22,14 @@ export function mensajeError(e: unknown): string {
   if (m.includes('permission denied')) return 'Tu puesto no tiene permiso para esta acción.';
   return m;
 }
+
+/** Mensaje legible de un error al llamar una Edge Function. */
+export async function errorFuncion(e: unknown, nombre: string): Promise<string> {
+  const ctx = (e as { context?: Response }).context;
+  if (ctx && typeof ctx.json === 'function') {
+    try { const j = await ctx.json(); if (j?.error) return j.error; } catch { /* sin cuerpo */ }
+  }
+  const m = (e as Error).message ?? String(e);
+  if (/Failed to send|not found|404/i.test(m)) return `No se pudo llamar la función ${nombre}. ¿Ya está publicada en Supabase?`;
+  return m;
+}

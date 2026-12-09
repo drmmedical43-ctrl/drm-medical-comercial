@@ -21,6 +21,7 @@ export default function Clientes() {
   const [editar, setEditar] = useState<Cliente | 'nuevo' | null>(null);
   const [detalle, setDetalle] = useState<Cliente | null>(null);
   const [msg, setMsg] = useState('');
+  const [eliminar, setEliminar] = useState<Cliente | null>(null);
 
   const filas = useMemo(() => {
     if (!datos) return [];
@@ -90,9 +91,41 @@ export default function Clientes() {
             </div>
           )}
           <div className="tarjeta" style={{ marginTop: 14 }}><Expediente cliente={detalle} /></div>
-          {puedeEditar && <div className="fila" style={{ justifyContent: 'flex-end' }}><button className="btn sec" onClick={() => setEditar(detalle)}>Editar datos</button></div>}
+          <div className="fila" style={{ justifyContent: 'flex-end' }}>
+            {perfil?.rol === 'director' && <button className="btn texto" style={{ color: 'var(--error)' }} onClick={() => setEliminar(detalle)}>Eliminar cliente</button>}
+            {puedeEditar && <button className="btn sec" onClick={() => setEditar(detalle)}>Editar datos</button>}
+          </div>
         </Modal>
       )}
+      {eliminar && <EliminarCliente c={eliminar} onCerrar={(m) => { setEliminar(null); if (m) { setDetalle(null); setMsg(m); recargar(); } }} />}
     </div>
+  );
+}
+
+/** Solo el director. La base revisa que el cliente no tenga ventas, créditos, cuentas ni rentas, y guarda la nota en bitácora. */
+function EliminarCliente({ c, onCerrar }: { c: Cliente; onCerrar: (m?: string) => void }) {
+  const [motivo, setMotivo] = useState('');
+  const [error, setError] = useState('');
+  const [trabajando, setTrabajando] = useState(false);
+  async function confirmar() {
+    setError(''); setTrabajando(true);
+    const { data: rutas, error: e } = await supabase.rpc('eliminar_cliente', { p_id: c.id, p_motivo: motivo });
+    if (e) { setTrabajando(false); setError(mensajeError(e)); return; }
+    if (Array.isArray(rutas) && rutas.length) await supabase.storage.from('expediente').remove(rutas as string[]);
+    setTrabajando(false);
+    onCerrar(`Cliente «${c.nombre}» eliminado. La nota quedó en bitácora.`);
+  }
+  return (
+    <Modal titulo="Eliminar cliente" onCerrar={() => onCerrar()}>
+      <p>Vas a eliminar a <b>{c.nombre}</b> con sus cotizaciones y su expediente. No se puede deshacer.</p>
+      <p className="muted">Si el cliente ya tiene ventas, créditos, cuentas o rentas, no se elimina, para no perder ese historial.</p>
+      <div className="campo"><label htmlFor="ec-motivo">¿Por qué se elimina? *</label>
+        <input id="ec-motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej. lo puse de ejemplo" /></div>
+      {error && <div className="errores">{error}</div>}
+      <div className="fila" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
+        <button className="btn sec" onClick={() => onCerrar()}>Cancelar</button>
+        <button className="btn peligro" disabled={!motivo.trim() || trabajando} onClick={confirmar}>{trabajando ? 'Eliminando…' : 'Eliminar'}</button>
+      </div>
+    </Modal>
   );
 }

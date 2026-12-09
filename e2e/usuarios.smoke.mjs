@@ -1,4 +1,4 @@
-// Alta de usuarios desde la app, «Cambiar contraseña» y «Olvidé mi contraseña», en Chrome real con Supabase simulado.
+// Alta de usuarios desde la app, eliminar clientes (director), «Cambiar contraseña» y «Olvidé mi contraseña», en Chrome real con Supabase simulado.
 // Uso: PW=<ruta playwright> node e2e/usuarios.smoke.mjs <url> <carpeta-capturas>
 const { chromium } = await import(process.env.PW ?? 'playwright');
 
@@ -10,8 +10,14 @@ const base = () => Object.entries(U).map(([rol, id]) => ({ id, nombre: rol === '
 const resultados = []; const ok = (c, t) => resultados.push(`${c ? 'PASA ' : 'FALLA'}  ${t}`);
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 
+const clientesBase = () => [
+  { id: 1, nombre: 'Cliente de ejemplo', tipo_persona: null, telefono: '6691230000', correo: null, direccion: 'Calle Prueba 1', rfc: null, direccion_fiscal: null, vendedor_id: U.vendedor, activo: true, creado_en: '2026-12-08' },
+  { id: 2, nombre: 'Hospital con ventas', tipo_persona: 'PM', telefono: '6691112222', correo: null, direccion: 'Av. Siempre 2', rfc: 'HAC010101AB1', direccion_fiscal: 'Av. Siempre 2', vendedor_id: U.vendedor, activo: true, creado_en: '2026-12-08' },
+];
 async function sesion(page, rol, { funcion, hash = '' } = {}) {
-  const uid = U[rol]; const log = { funcion: [], rpc: [], auth: [] };
+  const uid = U[rol]; const log = { funcion: [], rpc: [], auth: [], storage: [] };
+  let clientes = clientesBase();
+  await page.route('**/storage/v1/**', async (r) => { log.storage.push({ metodo: r.request().method(), url: r.request().url(), cuerpo: r.request().postDataJSON?.() ?? null }); return r.fulfill({ json: [] }); });
   let perfiles = base();
   await page.route('**/auth/v1/**', async (r) => {
     const req = r.request(); log.auth.push({ metodo: req.method(), ruta: new URL(req.url()).pathname, cuerpo: req.postDataJSON?.() ?? null, url: req.url() });
@@ -29,10 +35,15 @@ async function sesion(page, rol, { funcion, hash = '' } = {}) {
     const send = (x) => r.fulfill({ json: one ? (Array.isArray(x) ? x[0] ?? null : x) : x });
     if (u.pathname.includes('/rpc/')) {
       const b = req.postDataJSON(); log.rpc.push({ t, b });
+      if (t === 'eliminar_cliente') {
+        if (b.p_id === 2) return r.fulfill({ status: 400, json: { code: 'P0001', message: 'No se puede eliminar: Hospital con ventas tiene solicitudes registradas y se perdería el historial de ventas y cobranza.' } });
+        clientes = clientes.filter((c) => c.id !== b.p_id); return r.fulfill({ json: ['1/ine_frente-1.jpg'] });
+      }
       if (t === 'admin_guardar_usuario') perfiles = [...perfiles.filter((p) => p.id !== b.p_id), { id: b.p_id, nombre: b.p_nombre, usuario: 'nueva', rol: b.p_rol, activo: b.p_activo, creado_en: '2026-12-09' }];
       return r.fulfill({ json: null });
     }
     if (t === 'perfiles') return send(u.searchParams.get('id') ? perfiles.filter((x) => x.id === uid) : perfiles);
+    if (t === 'clientes') return send(clientes);
     return send([]);
   });
   if (rol) {
@@ -144,6 +155,43 @@ async function sesion(page, rol, { funcion, hash = '' } = {}) {
   await page.getByText('Contraseña guardada.').waitFor();
   ok(!page.url().includes('#'), 'Después de guardar se limpia el enlace y sigue en la app');
   await page.screenshot({ path: `${OUT}/U5_enlace_correo.png` });
+  await page.close();
+}
+
+// ---------- Director: eliminar cliente con nota ----------
+{
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const log = await sesion(page, 'director');
+  await page.goto(BASE + '/clientes');
+  await page.getByText('Hospital con ventas').click();
+  await page.getByRole('button', { name: 'Eliminar cliente' }).click();
+  ok(await page.getByRole('button', { name: 'Eliminar', exact: true }).isDisabled(), 'Sin nota del motivo no deja eliminar');
+  await page.locator('#ec-motivo').fill('Ya no compra');
+  await page.getByRole('button', { name: 'Eliminar', exact: true }).click();
+  await page.getByText(/se perdería el historial/).waitFor();
+  ok(log.storage.length === 0, 'Cliente con ventas: la base lo impide, se explica el motivo y no se borra nada');
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  await page.keyboard.press('Escape');
+  await page.goto(BASE + '/clientes');
+  await page.getByText('Cliente de ejemplo').click();
+  await page.getByRole('button', { name: 'Eliminar cliente' }).click();
+  await page.locator('#ec-motivo').fill('Lo puse de ejemplo');
+  await page.screenshot({ path: `${OUT}/U6_eliminar_cliente.png` });
+  await page.getByRole('button', { name: 'Eliminar', exact: true }).click();
+  await page.getByText('Cliente «Cliente de ejemplo» eliminado. La nota quedó en bitácora.').waitFor();
+  const rpc = log.rpc.filter((x) => x.t === 'eliminar_cliente').pop();
+  ok(rpc.b.p_id === 1 && rpc.b.p_motivo === 'Lo puse de ejemplo', 'Llama a eliminar_cliente con la nota');
+  ok(log.storage.some((x) => x.metodo === 'DELETE' && x.url.includes('/expediente')), 'Borra del bucket los archivos del expediente que devolvió la base');
+  ok(await page.getByRole('cell', { name: 'Cliente de ejemplo' }).count() === 0, 'La lista ya no muestra al cliente eliminado');
+  await page.close();
+}
+for (const rol of ['gerente_comercial', 'vendedor']) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await sesion(page, rol);
+  await page.goto(BASE + '/clientes');
+  await page.getByText('Cliente de ejemplo').click();
+  await page.getByRole('button', { name: 'Editar datos' }).waitFor();
+  ok(await page.getByRole('button', { name: 'Eliminar cliente' }).count() === 0, `${rol}: no ve «Eliminar cliente»`);
   await page.close();
 }
 

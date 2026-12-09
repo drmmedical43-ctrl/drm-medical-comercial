@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { toBlob } from 'html-to-image';
+import { toBlob, toJpeg } from 'html-to-image';
+import { jpegAPdf } from '../lib/pdf';
 import type { Cliente } from '../lib/types';
 import { fecha, pesos } from '../lib/format';
 import { cargarTipoCambio, dolares, enDolares, type TipoCambio } from '../lib/tipoCambio';
-import { compartirPng, descargar, enlaceCorreo, enlaceWhatsApp } from '../lib/compartir';
+import { compartirArchivo, descargar, enlaceCorreo, enlaceWhatsApp } from '../lib/compartir';
 import Modal from './Modal';
 
 export interface LineaDoc { codigo: number; descripcion: string; cantidad: number; precio: number; importe: number }
@@ -85,11 +86,23 @@ export default function CompartirDocumento({ d, onCerrar }: { d: DatosDoc; onCer
     if (!b) throw new Error('No se pudo generar el PNG.');
     return b;
   }
-  async function hacer(fn: (b: Blob) => Promise<void> | void) {
+  async function pdf() {
+    const nodo = ref.current?.querySelector('.doc-formal') as HTMLElement | null;
+    if (!nodo) throw new Error('Documento no listo.');
+    const op = { pixelRatio: 2, backgroundColor: '#ffffff', cacheBust: true, quality: 0.92 };
+    let url = await toJpeg(nodo, op).catch(() => '');
+    if (!url) url = await toJpeg(nodo, { ...op, skipFonts: true });
+    const bin = atob(url.split(',')[1]); const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const img = new Image(); img.src = url; await img.decode();
+    return jpegAPdf(bytes, img.naturalWidth, img.naturalHeight);
+  }
+  async function hacer(fn: (b: Blob) => Promise<void> | void, gen: () => Promise<Blob> = png) {
     setError(''); setMsg(''); setTrabajando(true);
-    try { await fn(await png()); } catch (e) { setError((e as Error).message); }
+    try { await fn(await gen()); } catch (e) { setError((e as Error).message); }
     setTrabajando(false);
   }
+  const nombrePdf = `${d.folio}.pdf`;
 
   return (
     <Modal titulo={`${t.nombre} ${d.folio}`} onCerrar={onCerrar} ancho>
@@ -98,16 +111,21 @@ export default function CompartirDocumento({ d, onCerrar }: { d: DatosDoc; onCer
       {error && <div className="errores">{error}</div>}
       <div className="fila" style={{ marginTop: 12, justifyContent: 'flex-end' }}>
         <button className="btn" disabled={trabajando} onClick={() => hacer(async (b) => {
-          const r = await compartirPng(b, nombre, `${t.nombre} ${d.folio}`, texto);
+          const r = await compartirArchivo(b, nombrePdf, `${t.nombre} ${d.folio}`, texto);
+          setMsg(r === 'compartido' ? 'Listo para compartir.' : `Se descargó ${nombrePdf}: adjúntalo en el correo o en WhatsApp.`);
+        }, pdf)}>📤 Compartir PDF</button>
+        <button className="btn sec" disabled={trabajando} onClick={() => hacer((b) => { descargar(b, nombrePdf); setMsg(`Se descargó ${nombrePdf}.`); }, pdf)}>⬇ Descargar PDF</button>
+        <button className="btn sec" disabled={trabajando} onClick={() => hacer(async (b) => {
+          const r = await compartirArchivo(b, nombre, `${t.nombre} ${d.folio}`, texto);
           setMsg(r === 'compartido' ? 'Listo para compartir.' : `Se descargó ${nombre}: adjúntalo en WhatsApp o en el correo.`);
         })}>📤 Compartir PNG</button>
         <button className="btn sec" disabled={trabajando} onClick={() => hacer((b) => { descargar(b, nombre); setMsg(`Se descargó ${nombre}.`); })}>⬇ Descargar PNG</button>
         <a className="btn verde" href={enlaceWhatsApp(d.cliente.telefono, texto)} target="_blank" rel="noopener">WhatsApp</a>
         <a className={`btn marino ${d.cliente.correo ? '' : 'deshabilitado'}`} aria-disabled={!d.cliente.correo}
-          href={d.cliente.correo ? enlaceCorreo(d.cliente.correo, `${t.nombre} ${d.folio} · DRM Medical`, `${texto}\n\nAdjuntamos el documento en PNG.\n\nDRM Medical`) : undefined}
+          href={d.cliente.correo ? enlaceCorreo(d.cliente.correo, `${t.nombre} ${d.folio} · DRM Medical`, `${texto}\n\nAdjuntamos el documento en PDF.\n\nDRM Medical`) : undefined}
           title={d.cliente.correo ? '' : 'El cliente no tiene correo registrado'}>Correo</a>
       </div>
-      <p className="muted" style={{ marginBottom: 0 }}>En el celular, «Compartir PNG» abre WhatsApp, correo, etc. con la imagen. «WhatsApp» y «Correo» abren el chat o el correo del cliente con el mensaje; adjunta ahí el PNG descargado.</p>
+      <p className="muted" style={{ marginBottom: 0 }}>En el celular, «Compartir PDF» abre el correo, WhatsApp, etc. con el PDF ya adjunto. En computadora, «Descargar PDF» y luego «Correo» abre el correo del cliente con el mensaje: adjunta ahí el PDF descargado.</p>
     </Modal>
   );
 }

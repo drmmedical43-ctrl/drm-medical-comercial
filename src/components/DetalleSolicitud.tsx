@@ -80,6 +80,7 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
       <div className="fila muted" data-testid="rastro" style={{ gap: 14, flexWrap: 'wrap', marginBottom: 8, fontSize: 13 }}>
         {rastro.map(([que, nombre, cuando]) => <span key={que}>{que}: <b>{nombre ?? '—'}</b>{nombre && cuando ? ` · ${cuando.length > 10 ? fechaHora(cuando) : fecha(cuando)}` : ''}</span>)}
         {s.pedido_nota && <span>Pago: <b>{s.pedido_nota}</b></span>}
+        {s.nota_vendedor && <span data-testid="nota-vendedor">📝 Nota de la vendedora: <b>{s.nota_vendedor}</b></span>}
         {s.estado === 'cancelada' && s.cancelada_motivo && <span>Cancelada: <b>{s.cancelada_motivo}</b></span>}
       </div>
       <div className="rejilla-2">

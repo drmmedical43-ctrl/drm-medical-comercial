@@ -8,7 +8,7 @@ import { pesos } from '../lib/format';
  */
 export default function SelectorProductos({ productos, onAgregar }: { productos: Producto[]; onAgregar: (p: Producto, cantidad: number) => void }) {
   const [texto, setTexto] = useState('');
-  const [cantidad, setCantidad] = useState(1);
+  const [cantidad, setCantidad] = useState('');   // vacío = 1 (el «1» es solo de ejemplo)
   const [lista, setLista] = useState(false);
   const [sel, setSel] = useState(0);
   const ref = useRef<HTMLInputElement>(null);
@@ -24,8 +24,8 @@ export default function SelectorProductos({ productos, onAgregar }: { productos:
   }, [texto, lista, productos]);
 
   function elegir(p: Producto) {
-    onAgregar(p, Math.max(1, cantidad || 1));
-    setTexto(''); setCantidad(1); setLista(false); setSel(0);
+    onAgregar(p, Math.max(1, parseInt(cantidad) || 1));
+    setTexto(''); setCantidad(''); setLista(false); setSel(0);
     ref.current?.focus();
   }
 
@@ -42,8 +42,8 @@ export default function SelectorProductos({ productos, onAgregar }: { productos:
             if (e.key === 'Escape') { setTexto(''); setLista(false); }
           }}
         />
-        <input type="number" min={1} className="caja" style={{ width: 70 }} value={cantidad} aria-label="Cantidad"
-          onChange={(e) => setCantidad(parseInt(e.target.value) || 1)} />
+        <input type="number" min={1} className="caja" style={{ width: 70 }} value={cantidad} placeholder="1" aria-label="Cantidad"
+          onChange={(e) => setCantidad(e.target.value.replace(/\D/g, ''))} />
         <button type="button" className={`btn chico ${lista ? '' : 'sec'}`} onClick={() => { setLista(!lista); setTexto(''); }}>
           {lista ? 'Ocultar lista' : 'Lista'}
         </button>

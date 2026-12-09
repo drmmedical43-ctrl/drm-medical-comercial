@@ -95,6 +95,8 @@ function EditorCotizacion({ id, onSalir }: { id: number | null; onSalir: () => v
     setError(''); setMsg('');
     if (!clienteId) return setError('Selecciona o registra el cliente.');
     if (renglones.length === 0) return setError('Agrega al menos un insumo.');
+    const sinCant = renglones.find((r) => !r.cantidad);
+    if (sinCant) return setError(`Pon la cantidad del código ${sinCant.codigo}.`);
     if (!estado) return setError('Elige el estado de la cotización: en espera, confirmada o cancelada.');
     const arriba = renglones.find((r) => r.precio_aplicado > r.precio_lista);
     if (arriba) return setError(`El precio del código ${arriba.codigo} está arriba de la lista. Solo se permite descuento.`);

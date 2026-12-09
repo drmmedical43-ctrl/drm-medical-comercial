@@ -9,9 +9,9 @@ export function enlaceCorreo(correo: string | null | undefined, asunto: string, 
   return `mailto:${encodeURIComponent(correo ?? '').replace(/%40/g, '@')}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
 }
 
-/** Comparte un PNG con la hoja de compartir del celular (WhatsApp, correo…); si no se puede, lo descarga. */
-export async function compartirPng(blob: Blob, nombre: string, titulo: string, texto: string): Promise<'compartido' | 'descargado'> {
-  const archivo = new File([blob], nombre, { type: 'image/png' });
+/** Comparte un PNG o PDF con la hoja de compartir del celular (WhatsApp, correo…); si no se puede, lo descarga. */
+export async function compartirArchivo(blob: Blob, nombre: string, titulo: string, texto: string): Promise<'compartido' | 'descargado'> {
+  const archivo = new File([blob], nombre, { type: blob.type || 'image/png' });
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
   if (nav.canShare?.({ files: [archivo] })) {
     try { await nav.share({ files: [archivo], title: titulo, text: texto }); return 'compartido'; }

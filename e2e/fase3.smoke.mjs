@@ -87,7 +87,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
   rpcs = [];
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await sesion(page, 'vendedor');
-  await page.goto(BASE + '/solicitudes'); await page.getByRole('button', { name: '+ Nueva solicitud' }).click();
+  await page.goto(BASE + '/solicitudes'); await page.getByRole('button', { name: '+ Solicitud sin cotización' }).click();
   const b = page.getByPlaceholder('Buscar insumo por código o nombre…');
   await page.getByLabel('Cantidad').first().fill('20'); await b.fill('2'); await b.press('Enter');
   await page.getByPlaceholder('Buscar cliente (nombre, RFC o teléfono)…').fill('Persona'); await page.getByText('Dr. Persona Física').first().click();
@@ -99,7 +99,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
   const c = rpcs.find((x) => x.fn === 'crear_solicitud');
   ok(c && c.body.p_con_credito && c.body.p_anticipo === 8000 && c.body.p_items[0].cantidad === 20, 'R2: el anticipo se captura en la solicitud y se manda con ella');
   await page.getByRole('button', { name: '← Volver' }).click().catch(() => {});
-  await page.goto(BASE + '/solicitudes'); await page.getByRole('button', { name: '+ Nueva solicitud' }).click();
+  await page.goto(BASE + '/solicitudes'); await page.getByRole('button', { name: '+ Solicitud sin cotización' }).click();
   await page.getByPlaceholder('Buscar cliente (nombre, RFC o teléfono)…').fill('Mostrador'); await page.getByText('Mostrador contado').first().click();
   ok(await page.getByRole('button', { name: 'Factura (IVA 16 %)' }).isDisabled(), 'Cliente sin RFC: factura deshabilitada, solo remisión de contado');
   await page.goto(BASE + '/envios'); await page.getByText('FACT-0002').waitFor();

@@ -28,8 +28,9 @@ export default function Renglones({ renglones, onCambio, conIva, permitirDescuen
                   <td>{r.descripcion}</td>
                   <td className="num">
                     {soloLectura ? r.cantidad : (
-                      <input type="number" min={1} className="caja" style={{ width: 70 }} value={r.cantidad} aria-label={`Cantidad ${r.codigo}`}
-                        onChange={(e) => set(i, { cantidad: Math.max(1, parseInt(e.target.value) || 1) })} />
+                      <input type="number" min={1} className="caja" value={r.cantidad || ''} placeholder="1" aria-label={`Cantidad ${r.codigo}`}
+                        style={{ width: 70, borderColor: r.cantidad ? undefined : 'var(--error)' }}
+                        onChange={(e) => set(i, { cantidad: Math.max(0, parseInt(e.target.value) || 0) })} />
                     )}
                   </td>
                   <td className="num">

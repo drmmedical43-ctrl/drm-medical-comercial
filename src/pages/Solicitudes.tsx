@@ -24,8 +24,11 @@ export function ListaSolicitudes({ soloCirugia }: { soloCirugia?: boolean }) {
   const base = useCarga(async () => {
     let x = supabase.from('solicitudes').select('*').order('id', { ascending: false }).limit(500);
     if (soloCirugia) x = x.eq('flujo', 'cirugia_programada');
-    const [sols, clientes] = await Promise.all([q<Solicitud[]>(x), cargarClientes()]);
-    return { sols, clientes };
+    const [sols, clientes, cots] = await Promise.all([q<Solicitud[]>(x), cargarClientes(),
+      soloCirugia ? Promise.resolve([] as Cotizacion[]) : q<Cotizacion[]>(supabase.from('cotizaciones').select('*').eq('estado', 'confirmada').order('fecha'))]);
+    // Solo las confirmadas que aún no tienen solicitud vigente (la base tampoco deja dos por cotización)
+    const conSol = new Set(sols.filter((s) => s.cotizacion_id && s.estado !== 'cancelada').map((s) => s.cotizacion_id));
+    return { sols, clientes, porFacturar: cots.filter((c) => !conSol.has(c.id)) };
   }, [soloCirugia]);
 
   if (nueva) return <NuevaSolicitud cotizacionId={desdeCot ? Number(desdeCot) : null} cirugia={soloCirugia}
@@ -41,8 +44,22 @@ export function ListaSolicitudes({ soloCirugia }: { soloCirugia?: boolean }) {
     <div>
       <div className="fila entre">
         <h1>{soloCirugia ? 'Procedimientos (cirugía programada)' : 'Solicitudes'}</h1>
-        {puedeCrear && <button className="btn" onClick={() => setNueva(true)}>+ {soloCirugia ? 'Nuevo procedimiento' : 'Nueva solicitud'}</button>}
+        {puedeCrear && <button className={soloCirugia ? 'btn' : 'btn sec'} onClick={() => setNueva(true)}>+ {soloCirugia ? 'Nuevo procedimiento' : 'Solicitud sin cotización'}</button>}
       </div>
+      {!soloCirugia && puedeCrear && (
+        <div className="tarjeta" data-testid="por-facturar">
+          <h3 style={{ marginTop: 0 }}>Cotizaciones confirmadas por facturar ({base.datos.porFacturar.length})</h3>
+          {base.datos.porFacturar.length === 0 ? <p className="muted" style={{ margin: 0 }}>No hay cotizaciones confirmadas pendientes. Cuando confirmes una, aparece aquí con todo precargado.</p> : (
+            <table className="tabla">
+              <thead><tr><th>Cotización</th><th>Fecha</th><th>Cliente</th><th className="num">Total</th><th /></tr></thead>
+              <tbody>{base.datos.porFacturar.map((c) => (
+                <tr key={c.id}><td><b>{c.folio}</b></td><td>{fecha(c.fecha)}</td><td>{nombre(c.cliente_id)}</td><td className="num">{pesos(c.total)}</td>
+                  <td><button className="btn chico" onClick={() => { setParams({ cotizacion: String(c.id) }); setNueva(true); }}>Facturar</button></td></tr>
+              ))}</tbody>
+            </table>
+          )}
+        </div>
+      )}
       <div className="tarjeta fila">
         <input className="caja" style={{ flex: 2, minWidth: 200 }} placeholder="Buscar folio o cliente…" value={busca} onChange={(e) => setBusca(e.target.value)} />
         <select className="caja" style={{ flex: 1, minWidth: 150 }} value={filtro} onChange={(e) => setFiltro(e.target.value)}>
@@ -79,6 +96,7 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
   const [tipo, setTipo] = useState<'factura' | 'remision'>('factura');
   const [flujo, setFlujo] = useState<'venta_directa' | 'cirugia_programada'>(cirugia ? 'cirugia_programada' : 'venta_directa');
   const [renglones, setRenglones] = useState<RenglonSol[]>([]);
+  const [nota, setNota] = useState('');
   const [cot, setCot] = useState<Cotizacion | null>(null);
   const [pago, setPago] = useState({ metodo: '', uso: 'G03 Gastos en general', forma: '' });
   const [credito, setCredito] = useState(false);
@@ -124,6 +142,8 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
     setError('');
     if (!clienteId) return setError('Selecciona el cliente.');
     if (renglones.length === 0) return setError('Agrega al menos un insumo.');
+    const sinCant = renglones.find((r) => !r.cantidad);
+    if (sinCant) return setError(`Pon la cantidad del código ${sinCant.codigo}.`);
     if (flujo === 'cirugia_programada' && !proc.fecha) return setError('Captura la fecha del procedimiento.');
     if (conAnticipo && ant <= 0) return setError('Captura el monto del anticipo.');
     setGuardando(true);
@@ -135,8 +155,12 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
       p_con_credito: credito, p_con_anticipo: conAnticipo, p_anticipo: ant,
       p_fecha_procedimiento: flujo === 'cirugia_programada' ? proc.fecha : null, p_notas_procedimiento: proc.notas || null,
     });
+    if (e) { setGuardando(false); return setError(mensajeError(e)); }
+    if (nota.trim()) {
+      const { error: en } = await supabase.rpc('guardar_nota_solicitud', { p_id: (data as Solicitud).id, p_nota: nota });
+      if (en) { setGuardando(false); return setError(`La solicitud se guardó, pero no la nota: ${mensajeError(en)}`); }
+    }
     setGuardando(false);
-    if (e) return setError(mensajeError(e));
     onSalir((data as Solicitud).id);
   }
 
@@ -205,6 +229,10 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
         )}
       </div>
 
+      <div className="tarjeta">
+        <div className="campo"><label htmlFor="ns-nota">Nota para cobranza (opcional)</label>
+          <textarea id="ns-nota" rows={2} value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Ej. factura todo sin financiamiento, pide 15 días para pagar" /></div>
+      </div>
       {error && <div className="errores">{error}</div>}
       <div className="fila" style={{ justifyContent: 'flex-end' }}>
         <span className="muted">{FLUJO_TXT[flujo]} · Total{flujo === 'cirugia_programada' ? ' estimado' : ''} <b>{pesos(t.total)}</b></span>

@@ -160,7 +160,8 @@ function PedidoContado({ s, cliente, vendedora, acepta, onVer, onCambio }: { s: 
     <div className="tarjeta" style={{ borderLeft: `4px solid ${dias <= 2 ? 'var(--alerta)' : 'var(--azul-3)'}` }}>
       <div className="fila entre">
         <div><b>{s.folio}</b> · {cliente?.nombre ?? '—'}{cliente?.prospecto && <span className="etiqueta en_espera" style={{ marginLeft: 6 }}>Prospecto</span>}
-          <div className="muted">{s.tipo === 'factura' ? 'Factura' : 'Remisión'} de contado · {pesos(s.total)}{vendedora ? ` · ${vendedora}` : ''} · {s.forma_pago ?? ''}</div></div>
+          <div className="muted">{s.tipo === 'factura' ? 'Factura' : 'Remisión'} de contado · {pesos(s.total)}{vendedora ? ` · ${vendedora}` : ''} · {s.forma_pago ?? ''}</div>
+          {s.nota_vendedor && <div className="aviso" style={{ marginTop: 4, padding: '4px 8px' }}>📝 {s.nota_vendedor}</div>}</div>
         <span className={`etiqueta ${dias <= 2 ? 'por_vencer' : 'en_espera'}`}>{dias === 0 ? 'Vence hoy' : `Vence en ${dias} día${dias === 1 ? '' : 's'}`} · {fecha(venceEn(s.creado_en).toISOString())}</span>
       </div>
       <div className="fila" style={{ marginTop: 8 }}>

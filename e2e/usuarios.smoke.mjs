@@ -49,7 +49,7 @@ async function sesion(page, rol, { funcion, hash = '' } = {}) {
   await page.goto(BASE + '/usuarios');
   await page.getByRole('button', { name: '+ Nuevo usuario' }).click();
   const opciones = await page.locator('#nu-rol option').allInnerTexts();
-  ok(opciones.length === 7, 'Director puede elegir los 6 puestos (incluye director y gerente comercial)');
+  ok(opciones.length === 6 && opciones.some((o) => /Gerente/.test(o)) && !opciones.some((o) => /Director/.test(o)), 'Director da de alta gerentes comerciales; el puesto de director ya no se ofrece (ya está registrado)');
   const pass0 = await page.locator('#nu-pass').inputValue();
   await page.getByRole('button', { name: 'Generar' }).click();
   const pass1 = await page.locator('#nu-pass').inputValue();

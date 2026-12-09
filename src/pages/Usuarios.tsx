@@ -104,7 +104,8 @@ function NuevoUsuario({ esDirector, onCerrar }: { esDirector: boolean; onCerrar:
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [listo, setListo] = useState<{ correo: string; password: string } | null>(null);
-  const roles = esDirector ? ROLES : ROLES.filter((r) => r !== 'director' && r !== 'gerente_comercial');
+  // El director ya está registrado: en altas nuevas no se ofrece. El director sí da de alta gerentes comerciales (hay varios).
+  const roles = ROLES.filter((r) => r !== 'director' && (esDirector || r !== 'gerente_comercial'));
 
   async function guardar() {
     setError('');

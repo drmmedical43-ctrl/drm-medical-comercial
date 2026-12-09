@@ -17,10 +17,11 @@ const cot = { id: 7, folio: 'COT-0007', cliente_id: 1, vendedor_id: U.vendedor, 
 const cotItems = [{ id: 70, cotizacion_id: 7, producto_codigo: 620, descripcion: 'Aguja de Veres', cantidad: 2, precio_lista: 400, precio_aplicado: 360, descuento_pct: 10, importe: 720 }];
 const solCir = { id: 5, folio: 'FACT-0005', tipo: 'factura', flujo: 'cirugia_programada', cliente_id: 1, vendedor_id: U.vendedor, cotizacion_id: null, fecha: '2026-12-08',
   metodo_pago: 'PPD', uso_cfdi: 'G03', forma_pago: '99', con_credito: false, con_anticipo: false, anticipo: 0, subtotal: 1080, iva: 172.8, total: 1252.8, monto_financiado: 0,
-  fecha_procedimiento: '2026-12-15', notas_procedimiento: 'Colecistectomía', estado: 'entregada', creado_en: '2026-12-08', autorizada_en: '2026-12-08', cancelada_motivo: null };
+  fecha_procedimiento: '2026-12-15', notas_procedimiento: 'Colecistectomía', estado: 'entregada', creado_en: '2026-12-08', autorizada_por: U.gerente_comercial, autorizada_en: '2026-12-08T17:00:00Z', cancelada_motivo: null };
 const solCirItems = [{ id: 50, solicitud_id: 5, producto_codigo: 620, descripcion: 'Aguja de Veres', cantidad: 3, precio_unitario: 360, precio_origen: 'cotizacion', precio_lista_ref: 400, descuento_heredado_pct: 10, importe: 1080, cantidad_surtida: 3, cantidad_consumida: null, devuelta_buen_estado: 0, devuelta_danada: 0 }];
 const solVD = { ...solCir, id: 2, folio: 'FACT-0002', flujo: 'venta_directa', estado: 'surtida', subtotal: 800, iva: 128, total: 928, fecha_procedimiento: null, notas_procedimiento: null };
 const envio = { id: 9, solicitud_id: 2, estado: 'en_transito', enviado_en: '2026-12-08T18:00:00Z', entregado_en: null, entregado_por: null, foto_path: null };
+const envioCir = { id: 4, solicitud_id: 5, estado: 'entregado', enviado_en: '2026-12-08T18:00:00Z', enviado_por: U.almacen, entregado_en: '2026-12-08T20:00:00Z', entregado_por: U.entrega, foto_path: 'envios/4/f.jpg' };
 const resultados = []; const ok = (c, t) => resultados.push(`${c ? 'PASA ' : 'FALLA'}  ${t}`);
 let rpcs = []; let subidas = [];
 
@@ -54,7 +55,7 @@ async function sesion(page, rol) {
     }
     if (t === 'solicitud_items') return send(sid === 'eq.5' ? solCirItems : []);
     if (t === 'creditos' || t === 'documentos_venta') return send(one ? null : []);
-    if (t === 'envios') return send(sid ? (sid === 'eq.2' ? envio : null) : [envio]);
+    if (t === 'envios') return send(sid ? (sid === 'eq.2' ? envio : sid === 'eq.5' ? envioCir : null) : [envio]);
     if (t === 'envio_items') return send([{ id: 1, envio_id: 9, producto_codigo: 620, descripcion: 'Aguja de Veres', cantidad: 2, importe: 800 }]);
     return send([]);
   });
@@ -130,6 +131,9 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
   await page.goto(BASE); await page.waitForURL('**/almacen');
   ok(page.url().endsWith('/almacen'), 'Almacén abre en Almacén');
   await page.getByRole('button', { name: /Cirugías: registrar consumo/ }).click(); await page.getByText('FACT-0005').click();
+  const rastro = await page.getByTestId('rastro').innerText();
+  ok(['Vendió: vendedor prueba', 'Autorizó: gerente_comercial prueba', 'Sacó de almacén: almacen prueba', 'Entregó: entrega prueba'].every((t) => rastro.includes(t)),
+    'Solicitud muestra quién vendió, autorizó, sacó de almacén y entregó');
   await page.getByLabel('consumida 620').fill('2'); await page.getByLabel('buen 620').fill('1');
   await page.screenshot({ path: `${OUT}/09_almacen_consumo_cirugia.png` });
   await page.getByRole('button', { name: 'Registrar consumo y devolución' }).click(); await page.waitForTimeout(400);

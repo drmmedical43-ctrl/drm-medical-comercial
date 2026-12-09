@@ -36,7 +36,7 @@ export interface Solicitud {
   cotizacion_id: number | null; fecha: string; metodo_pago: string | null; uso_cfdi: string | null; forma_pago: string | null;
   con_credito: boolean; con_anticipo: boolean; anticipo: number; subtotal: number; iva: number; total: number; monto_financiado: number;
   fecha_procedimiento: string | null; notas_procedimiento: string | null; estado: EstadoSol; creado_en: string;
-  autorizada_en: string | null; cancelada_motivo: string | null;
+  autorizada_por: string | null; autorizada_en: string | null; cancelada_motivo: string | null;
 }
 export interface SolicitudItem {
   id: number; solicitud_id: number; producto_codigo: number; descripcion: string; cantidad: number; precio_unitario: number;
@@ -67,6 +67,6 @@ export interface DocumentoVenta {
   fecha: string; subtotal: number; iva: number; total: number; contpaqi_folio: string | null; contpaqi_uuid: string | null; cancelado: boolean;
 }
 export interface Envio {
-  id: number; solicitud_id: number; estado: 'en_transito' | 'entregado'; enviado_en: string; entregado_en: string | null;
+  id: number; solicitud_id: number; estado: 'en_transito' | 'entregado'; enviado_en: string; enviado_por: string | null; entregado_en: string | null;
   entregado_por: string | null; foto_path: string | null;
 }

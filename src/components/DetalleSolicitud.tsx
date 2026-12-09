@@ -23,18 +23,24 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
 
   const { datos, recargar } = useCarga(async () => {
     const s = await q<Solicitud>(supabase.from('solicitudes').select('*').eq('id', id).single());
-    const [items, cliente, credito, docs, envio] = await Promise.all([
+    const [items, cliente, credito, docs, envio, perfiles] = await Promise.all([
       q<SolicitudItem[]>(supabase.from('solicitud_items').select('*').eq('solicitud_id', id).order('id')),
       q<Cliente>(supabase.from('clientes').select('*').eq('id', s.cliente_id).single()),
       q<Credito | null>(supabase.from('creditos').select('*').eq('solicitud_id', id).maybeSingle()),
       q<DocumentoVenta[]>(supabase.from('documentos_venta').select('*').eq('solicitud_id', id)),
       q<Envio | null>(supabase.from('envios').select('*').eq('solicitud_id', id).maybeSingle()),
+      q<{ id: string; nombre: string; usuario: string }[]>(supabase.from('perfiles').select('id, nombre, usuario')),
     ]);
-    return { s, items, cliente, credito, docs, envio };
+    return { s, items, cliente, credito, docs, envio, perfiles };
   }, [id]);
 
   if (!datos) return <Modal titulo="Solicitud" onCerrar={() => onCerrar(cambio)}><div className="cargando">Cargando…</div></Modal>;
-  const { s, items, cliente, credito, docs, envio } = datos;
+  const { s, items, cliente, credito, docs, envio, perfiles } = datos;
+  const quien = (uid: string | null | undefined) => { const p = perfiles.find((x) => x.id === uid); return p ? (p.nombre || p.usuario) : null; };
+  const rastro: [string, string | null, string | null | undefined][] = [
+    ['Vendió', quien(s.vendedor_id), s.fecha], ['Autorizó', quien(s.autorizada_por), s.autorizada_en],
+    ['Sacó de almacén', quien(envio?.enviado_por), envio?.enviado_en], ['Entregó', quien(envio?.entregado_por), envio?.entregado_en],
+  ];
   const cirugia = s.flujo === 'cirugia_programada';
 
   async function accion(nombre: string, args: Record<string, unknown>, ok: string) {
@@ -70,6 +76,9 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
         {credito?.requiere_autorizacion_especial && <span className={`etiqueta ${credito.autorizacion_especial_por ? 'ok' : 'vencida'}`}>{credito.autorizacion_especial_por ? 'Autorización especial dada' : 'Requiere autorización especial'}</span>}
         {credito?.estado === 'aceptado_monto_menor' && <span className={`etiqueta ${credito.ajuste_en ? 'ok' : 'por_vencer'}`}>Aprobado {pesos(credito.monto_aprobado)}{credito.ajuste_en ? ` · cubierto (${credito.ajuste_forma?.replace(/_/g, ' ')})` : ' · falta cubrir la diferencia'}</span>}
         {s.con_credito && !credito && <span className="etiqueta">Financiado ≤ $10,000: contado, sin crédito</span>}
+      </div>
+      <div className="fila muted" data-testid="rastro" style={{ gap: 14, flexWrap: 'wrap', marginBottom: 8, fontSize: 13 }}>
+        {rastro.map(([que, nombre, cuando]) => <span key={que}>{que}: <b>{nombre ?? '—'}</b>{nombre && cuando ? ` · ${cuando.length > 10 ? fechaHora(cuando) : fecha(cuando)}` : ''}</span>)}
       </div>
       <div className="rejilla-2">
         <div><div className="muted">Cliente</div><b>{cliente.nombre}</b><div className="muted">{cliente.rfc ?? 'Sin RFC'} · {cliente.telefono}</div><div className="muted">{cliente.direccion}</div></div>

@@ -99,13 +99,18 @@ activación con `admin_guardar_usuario` (bitácora con motivo). Se muestra la co
 **Contraseñas.** Menú › «Cambiar contraseña». En el inicio de sesión, «¿Olvidaste tu contraseña?» manda un enlace por correo;
 al abrirlo la app pide crear la contraseña nueva (también con enlaces de invitación).
 
-**Clientes.** La RLS `clientes_sel` ya limita al vendedor a sus clientes; director, gerente_comercial, cobranza, almacén y entrega ven todos.
+**Clientes (script 20).** Vendedor: solo sus clientes. Director, gerente_comercial y cobranza: todos. Almacén y entrega: solo los clientes
+de lo que les acaba de llegar (solicitud autorizada o surtida, cirugía entregada que espera consumo, renta reservada o en curso) y de lo
+que esa persona surtió, entregó o registró en renta. Envíos: almacén y entrega ven los que están en camino y los suyos; cobranza ve todos.
+Cada solicitud muestra quién vendió, autorizó, sacó de almacén y entregó. En «Nuevo usuario» ya no se ofrece el puesto de director
+(ya está registrado); el director sí da de alta gerentes comerciales.
 
 ### Pasos en Supabase
 1. SQL Editor: correr `supabase/v12/19_usuarios_acceso.sql` (permite a la función leer perfiles; solo lectura).
 2. Edge Functions › Deploy a new function › Via editor: cambiar el nombre a exactamente `crear-usuario` **antes** de Deploy y pegar
    `supabase/functions/crear-usuario/index.ts`. «Verify JWT» puede quedar encendido o apagado: la función revisa sesión y puesto.
 3. Authentication › URL Configuration: Site URL = dominio de Vercel y agregarlo en Redirect URLs (para el enlace de «Olvidé mi contraseña»).
-4. Vercel redepliega solo al subir a main.
+4. SQL Editor: correr `supabase/v12/20_clientes_almacen_entrega.sql`.
+5. Vercel redepliega solo al subir a main.
 
-Pruebas: `e2e/usuarios.smoke.mjs` 17/17; fases 2–7 de pantallas siguen 140/140; vitest 29/29.
+Pruebas: `e2e/usuarios.smoke.mjs` 17/17; `15_casos_clientes_operacion.sql` 14/14; base 311 + 14; pantallas 141 + 17; vitest 29/29.

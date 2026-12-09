@@ -6,7 +6,7 @@ const DIR: Rol[] = ['director', 'gerente_comercial'];
 
 /** fase = número de fase en que se construye la pantalla (si aún no está lista se muestra como pendiente). */
 export const MENU: ItemMenu[] = [
-  { ruta: '/rendimiento', texto: 'Rendimiento', icono: '📈', roles: ['vendedor', ...DIR], fase: 5 },
+  { ruta: '/rendimiento', texto: 'Rendimiento', icono: '📈', roles: ['vendedor', ...DIR] },
   { ruta: '/clientes', texto: 'Clientes', icono: '🏥', roles: ['vendedor', ...DIR, 'cobranza'] },
   { ruta: '/catalogo', texto: 'Catálogo', icono: '📦', roles: ['vendedor', ...DIR, 'almacen'] },
   { ruta: '/cotizaciones', texto: 'Cotizaciones', icono: '📝', roles: ['vendedor', ...DIR] },

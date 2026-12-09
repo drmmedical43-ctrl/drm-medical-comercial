@@ -14,11 +14,12 @@ import Almacen from './pages/Almacen';
 import Envios from './pages/Envios';
 import Cobranza from './pages/Cobranza';
 import FlujoTrabajo from './pages/FlujoTrabajo';
+import Rendimiento from './pages/Rendimiento';
 
 const PAGINAS: Record<string, JSX.Element> = {
   '/clientes': <Clientes />, '/catalogo': <Catalogo />, '/cotizaciones': <Cotizaciones />, '/usuarios': <Usuarios />,
   '/solicitudes': <Solicitudes />, '/procedimientos': <Procedimientos />, '/facturas': <Facturas />, '/almacen': <Almacen />, '/envios': <Envios />,
-  '/cobranza': <Cobranza />, '/flujo': <FlujoTrabajo />,
+  '/cobranza': <Cobranza />, '/flujo': <FlujoTrabajo />, '/rendimiento': <Rendimiento />,
 };
 
 export default function App() {

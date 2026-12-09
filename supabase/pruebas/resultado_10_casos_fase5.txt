@@ -1,0 +1,114 @@
+================ Preparación: ventas controladas del vendedor 2 ================
+ autorizadas 
+-------------
+           3
+
+  estado   
+-----------
+ cancelada
+
+================ Vendedor: rendimiento PERSONAL (Día) ================
+                                                                                                                                                                                                                                                                                                           kpi                                                                                                                                                                                                                                                                                                           
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ {"desde": "2026-12-08", "hasta": "2026-12-08", "ventas": 1264.00, "cobrado": 0, "general": false, "agrupado": "dia", "cirugias": 0, "facturas": 1, "documentos": 2, "remisiones": 1, "con_credito": 0, "facturas_a8": 0, "solicitudes": 2, "vendedor_id": "00000000-0000-0000-0000-0000000000b2", "cotizaciones": 3, "conversion_pct": 50.0, "monto_cotizado": 7424.00, "ventas_sin_iva": 1200.00, "cartera_abierta": 0, "cartera_vencida": 0, "clientes_nuevos": 1, "ticket_promedio": 632.00, "cotizaciones_en_espera": 1, "clientes_que_liquidaron": 0, "cotizaciones_canceladas": 1, "cotizaciones_confirmadas": 1}
+
+                                                           ok                                                            
+-------------------------------------------------------------------------------------------------------------------------
+ PASA   V1 Ventas del día del vendedor 2: remisión $800 + factura $464 = $1,264 en 2 documentos (la cancelada no cuenta)
+
+                     ok                      
+---------------------------------------------
+ PASA   V2 Ticket promedio $1,264 / 2 = $632
+
+                                                          ok                                                          
+----------------------------------------------------------------------------------------------------------------------
+ PASA   V3 Cotizaciones: 3 hechas, 1 confirmada, 1 cancelada, 1 en espera → conversión 50% (las en espera no cuentan)
+
+                         ok                         
+----------------------------------------------------
+ PASA   V4 1 cliente nuevo y 2 solicitudes vigentes
+
+                                       top                                        
+----------------------------------------------------------------------------------
+ [{"codigo": 620, "nombre": "Aguja de Veres", "importe": 1200.00, "cantidad": 3}]
+
+                          ok                           
+-------------------------------------------------------
+ PASA   V5 Top producto: 620, 3 piezas, $1,200 sin IVA
+
+                                             ok                                              
+---------------------------------------------------------------------------------------------
+ PASA   V6 El vendedor 2 pide el rendimiento del vendedor 1: la base le regresa solo el suyo
+
+                           ok                            
+---------------------------------------------------------
+ PASA   V7 El vendedor no ve el comparativo por vendedor
+
+                           ok                            
+---------------------------------------------------------
+ PASA   V8 El vendedor no obtiene la lista de vendedores
+
+================ Dirección: rendimiento GENERAL y por vendedor ================
+                                         ok                                         
+------------------------------------------------------------------------------------
+ PASA   G1 General del día = suma de todos los documentos no cancelados → 308233.20
+
+ vendedor  |  ventas   | docs | cots 
+-----------+-----------+------+------
+ vendedor1 | 306969.20 | 14   | 7
+ vendedor2 | 1264.00   | 2    | 3
+
+                             ok                             
+------------------------------------------------------------
+ PASA   G2 La suma por vendedor cuadra con el total general
+
+                        ok                        
+--------------------------------------------------
+ PASA   G3 Dirección filtra al vendedor 2: $1,264
+
+                             ok                             
+------------------------------------------------------------
+ PASA   G4 Dirección obtiene la lista de vendedores activos
+
+                                                               ok                                                               
+--------------------------------------------------------------------------------------------------------------------------------
+ PASA   G5 gerente_comercial ve el general: cobrado $20,000 y 2 clientes que liquidaron (el saldo a favor aplicado no es cobro)
+
+================ Periodos: Día / Semana / Mes / Personalizado ================
+                             ok                              
+-------------------------------------------------------------
+ PASA   P1 Día: 1 punto en la gráfica con las ventas del día
+
+                                       ok                                       
+--------------------------------------------------------------------------------
+ PASA   P2 Siete días: 7 puntos (con $0 donde no hubo venta) que suman el total
+
+                              ok                               
+---------------------------------------------------------------
+ PASA   P3 Personalizado de los 30 días anteriores: sin ventas
+
+                               ok                                
+-----------------------------------------------------------------
+ PASA   P4 Personalizado de un año: la gráfica se agrupa por mes
+
+                                 rechazo                                  
+--------------------------------------------------------------------------
+ PASA   P5 Fecha final antes de la inicial → rechazado: Periodo inválido.
+
+                                            rechazo                                            
+-----------------------------------------------------------------------------------------------
+ PASA   P6 Periodo de más de 2 años → rechazado: El periodo personalizado es de máximo 2 años.
+
+================ Seguridad ================
+                                                      rechazo                                                      
+-------------------------------------------------------------------------------------------------------------------
+ PASA   S1 Almacén consulta Rendimiento → rechazado: Rendimiento es para vendedores, director y gerente_comercial.
+
+                                                      rechazo                                                       
+--------------------------------------------------------------------------------------------------------------------
+ PASA   S2 Cobranza consulta Rendimiento → rechazado: Rendimiento es para vendedores, director y gerente_comercial.
+
+                          ok                           
+-------------------------------------------------------
+ PASA   S3 El rendimiento no trae costos ni utilidades
+

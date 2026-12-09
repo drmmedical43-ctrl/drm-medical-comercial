@@ -1,0 +1,109 @@
+================ Saldo a favor: el cliente decide, Cobranza autoriza ================
+   folio   |  total   
+-----------+----------
+ FACT-0016 | 17400.00
+
+                                                                 rechazo                                                                  
+------------------------------------------------------------------------------------------------------------------------------------------
+ PASA   SF8 gerente_comercial autoriza el uso del saldo a favor → rechazado: Solo Cobranza o Director autorizan el uso del saldo a favor.
+
+                                                        rechazo                                                        
+-----------------------------------------------------------------------------------------------------------------------
+ PASA   SF9 El vendedor usa el saldo a favor → rechazado: Solo Cobranza o Director autorizan el uso del saldo a favor.
+
+ id |        cliente        |   folio   |  monto  | aplicado | devuelto | disponible 
+----+-----------------------+-----------+---------+----------+----------+------------
+  1 | Cirugía Saldo a Favor | FACT-0015 | 2520.00 |        0 |        0 |    2520.00
+
+                                         rechazo                                          
+------------------------------------------------------------------------------------------
+ PASA   SF10 Sin anotar qué decidió el cliente → rechazado: Anota qué decidió el cliente.
+
+                                                                        rechazo                                                                         
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+ PASA   SF11 Más que el saldo a favor disponible ($2,520) → rechazado: El monto debe ser mayor a $0 y no pasar del saldo a favor disponible ($2520.00).
+
+                                              rechazo                                               
+----------------------------------------------------------------------------------------------------
+ PASA   SF12 Aplicar a la cuenta de otro cliente → rechazado: La cuenta debe ser del mismo cliente.
+
+ tipo | monto | pago | origen 
+------+-------+------+--------
+
+                                   ok                                    
+-------------------------------------------------------------------------
+ PASA   SF13 Aplicar $1,000 a la cuenta de $17,400 deja saldo de $16,400
+
+    tipo    
+------------
+ devolucion
+
+  monto  | aplicado | devuelto | disponible 
+---------+----------+----------+------------
+ 2520.00 |  1000.00 |   520.00 |    1000.00
+
+                                    ok                                    
+--------------------------------------------------------------------------
+ PASA   SF14 Disponible $2,520 − $1,000 aplicado − $520 devuelto = $1,000
+
+                                  ok                                   
+-----------------------------------------------------------------------
+ PASA   SF15 El historial muestra el saldo a favor disponible ($1,000)
+
+                                            ok                                             
+-------------------------------------------------------------------------------------------
+ PASA   SF16 Aplicar saldo a favor no suma a «Cobrado» (sigue $20,000) y se reporta aparte
+
+                                         ok                                         
+------------------------------------------------------------------------------------
+ PASA   SF17 Aplicación y devolución quedan en bitácora con la decisión del cliente
+
+                                                                   rechazo                                                                    
+----------------------------------------------------------------------------------------------------------------------------------------------
+ PASA   SF18 Editar un movimiento de saldo a favor → rechazado: saldo_favor_movimientos es un registro histórico: no se modifica ni se borra.
+
+================ Monto menor que baja a $10,000 o menos: la cuenta se abre con nivel C ================
+   folio   |  total   | monto_financiado 
+-----------+----------+------------------
+ FACT-0017 | 30000.00 |         30000.00
+
+ financiado_final | nivel_final | plazo_final 
+------------------+-------------+-------------
+          9000.00 | C           |          30
+
+   folio   |  total   | anticipo |  saldo  | plazo_dias 
+-----------+----------+----------+---------+------------
+ FACT-0017 | 30000.00 | 21000.00 | 9000.00 |         30
+
+                                                       ok                                                       
+----------------------------------------------------------------------------------------------------------------
+ PASA   MM12 Total $30,000 con anticipo $21,000 → financiado $9,000: la cuenta se abre igual, nivel C a 30 días
+
+================ A8: el plazo se recalcula con R4 sobre lo financiado real ================
+ folio | estimado | nivel | plazo_dias 
+-------+----------+-------+------------
+
+ plazo_provisional 
+-------------------
+                90
+
+  total   
+----------
+ 17400.00
+
+   folio   |  total   |  saldo   | plazo_dias | seccion | provisional 
+-----------+----------+----------+------------+---------+-------------
+ FACT-0018 | 17400.00 | 17400.00 |         30 | 30      | f
+
+                                                     ok                                                     
+------------------------------------------------------------------------------------------------------------
+ PASA   A8-1 Estimado $52,200 (nivel A, 90 días); consumo real $17,400 → nivel C: la cuenta queda a 30 días
+
+                                               rechazo                                                
+------------------------------------------------------------------------------------------------------
+ PASA   A8-2 Restructurar al mismo plazo que ya tiene → rechazado: El plazo nuevo es igual al actual.
+
+                                                              rechazo                                                              
+-----------------------------------------------------------------------------------------------------------------------------------
+ PASA   A8-3 Cambiar el plazo de una cuenta definitiva sin restructura → rechazado: El plazo solo cambia con «Restructurar plazo».
+

@@ -1,0 +1,18 @@
+PASA   El vendedor abre en su Rendimiento personal
+PASA   Por omisión: Mes (del día 1 a hoy), sin pedir otro vendedor
+PASA   El vendedor no tiene filtro de vendedores ni comparativo
+PASA   La gráfica de ventas por día se dibuja
+PASA   Día: hoy a hoy
+PASA   KPI Ventas del día: $1,264.00
+PASA   Semana: del lunes a hoy
+PASA   El director abre en Rendimiento general
+PASA   Comparativo por vendedor con tabla
+PASA   Personalizado pide las dos fechas antes de consultar
+PASA   Personalizado: 1 al 30 de noviembre
+PASA   Vista de tabla de la gráfica: 30 días
+PASA   Filtro por vendedor: manda el id del vendedor
+PASA   Con un vendedor elegido, el título cambia y no hay comparativo
+PASA   gerente_comercial abre en Rendimiento general con filtro de vendedor
+PASA   Rendimiento no muestra costos ni utilidades
+
+16 de 16 casos de pantalla pasan

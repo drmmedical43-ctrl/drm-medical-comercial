@@ -177,3 +177,8 @@ Pruebas: 19_casos_importar_stock (13), e2e/stock.smoke.mjs (8), vitest importarS
 - En el detalle de una solicitud **cancelada**, el director ve «🗑 Eliminar solicitud» (pide nota). Se borran sus renglones, su factura o remisión cancelada, su crédito y su cuenta. La bitácora guarda la nota y una copia.
 - No se elimina si tuvo envío, pagos, saldo a favor o re-utilización. Si venía de una cotización confirmada, esa cotización vuelve a «por facturar».
 - Correr `28_eliminar_solicitud.sql` después del 27.
+
+## Ajuste: el director elimina cotizaciones (script 29)
+- En cualquier cotización (incluida confirmada) el director ve «🗑 Eliminar cotización» (pide nota). Se borran sus renglones; la bitácora guarda la nota y una copia.
+- Si ya tiene solicitud, primero hay que cancelar y eliminar la solicitud (script 28).
+- Correr `29_eliminar_cotizacion.sql` después del 28.

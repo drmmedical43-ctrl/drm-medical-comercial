@@ -1,9 +1,9 @@
-// Enviar cotización por correo (Edge Function enviar-cotizacion con Resend) y su historial en bitácora.
+// Enviar cotización por correo (Edge Function enviar-cotizacion con Gmail) y su historial en bitácora.
 // Uso: PW=<ruta playwright> node e2e/correo.smoke.mjs <url> <carpeta-capturas>
 const { chromium } = await import(process.env.PW ?? 'playwright');
 const [, , BASE, OUT] = process.argv;
-const V = '00000000-0000-0000-0000-0000000000b1';
-const perfiles = [{ id: V, nombre: 'Ana Vendedora', usuario: 'vendedor', rol: 'vendedor', activo: true, creado_en: '2026-12-01' }];
+const V = '00000000-0000-0000-0000-0000000000b1'; const D = '00000000-0000-0000-0000-0000000000d1';
+const perfiles = [{ id: V, nombre: 'Ana Vendedora', usuario: 'vendedor', rol: 'vendedor', activo: true, creado_en: '2026-12-01' }, { id: D, nombre: 'Director', usuario: 'director', rol: 'director', activo: true, creado_en: '2026-12-01' }];
 const hoy = '2026-12-09';
 const cli = (o) => ({ tipo_persona: 'PM', telefono: '6671234567', direccion: 'Blvd 1', rfc: null, direccion_fiscal: null, vendedor_id: V, activo: true, creado_en: '2026-12-01', prospecto: false, ...o });
 const clientes = [cli({ id: 1, nombre: 'Hospital Ángeles', correo: 'compras@h.mx' }), cli({ id: 2, nombre: 'Clínica Sin Correo', correo: '' })];
@@ -12,8 +12,8 @@ const cotizaciones = [cot({ id: 7, folio: 'COT-0007' }), cot({ id: 8, folio: 'CO
 const items = [7, 8, 9].map((c) => ({ id: c * 10, cotizacion_id: c, producto_codigo: 620, descripcion: 'Aguja de Veres', cantidad: 2, precio_lista: 400, precio_aplicado: 360, descuento_pct: 10, importe: 720 }));
 const resultados = []; const ok = (c, t) => resultados.push(`${c ? 'PASA ' : 'FALLA'}  ${t}`);
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-async function sesion(page, respuesta) {
-  const st = { cuerpo: null, envios: [] };
+async function sesion(page, respuesta, uid = V) {
+  const st = { cuerpo: null, envios: [], rpc: [] };
   await page.route('**/auth/v1/**', (r) => r.fulfill({ json: {} }));
   await page.route('**/functions/v1/enviar-cotizacion', (r) => {
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, body: 'ok' });
@@ -27,18 +27,19 @@ async function sesion(page, respuesta) {
     const one = (req.headers()['accept'] ?? '').includes('vnd.pgrst.object');
     const send = (x) => r.fulfill({ json: one ? (Array.isArray(x) ? x[0] ?? null : x) : x });
     if (u.pathname.includes('/rpc/')) {
+      st.rpc.push({ t, b: req.postDataJSON() });
       if (t === 'envios_cotizacion') return r.fulfill({ json: st.envios });
       if (t === 'tipo_cambio_vigente') return r.fulfill({ json: [{ fecha: hoy, valor: 18.2, fuente: 'Banxico FIX', es_respaldo: false, dias_atraso: 0 }] });
       return r.fulfill({ json: null });
     }
-    if (t === 'perfiles') return send(perfiles);
+    if (t === 'perfiles') return send(p('id') ? perfiles.filter((x) => `eq.${x.id}` === p('id')) : perfiles);
     if (t === 'clientes') return send(clientes);
     if (t === 'productos') return send([]);
     if (t === 'cotizaciones') { let x = cotizaciones; if (p('id')) x = x.filter((c) => `eq.${c.id}` === p('id')); return send(x); }
     if (t === 'cotizacion_items') return send(items.filter((i) => `eq.${i.cotizacion_id}` === p('cotizacion_id')));
     return send([]);
   });
-  const ses = { access_token: 'x', refresh_token: 'x', token_type: 'bearer', expires_in: 360000, expires_at: Math.floor(Date.now() / 1000) + 360000, user: { id: V, aud: 'authenticated', role: 'authenticated', email: 'v@prueba.mx' } };
+  const ses = { access_token: 'x', refresh_token: 'x', token_type: 'bearer', expires_in: 360000, expires_at: Math.floor(Date.now() / 1000) + 360000, user: { id: uid, aud: 'authenticated', role: 'authenticated', email: 'v@prueba.mx' } };
   await page.addInitScript((s) => localStorage.setItem('sb-zatoysspzhtpzfobzrzy-auth-token', JSON.stringify(s)), ses);
   return st;
 }
@@ -61,7 +62,7 @@ async function abrir(page, folio) {
     'Manda a la función: correo, folio, nombre del cliente y total');
   ok(b && b.productos.length === 1 && b.productos[0].descripcion === 'Aguja de Veres' && b.productos[0].cantidad === 2 && b.productos[0].precio === 360,
     'Manda productos, cantidades y precios');
-  ok(!JSON.stringify(b).toLowerCase().includes('re_') && !JSON.stringify(b).includes('RESEND'), 'La llave de Resend no viaja desde la app');
+  ok(!JSON.stringify(b).toLowerCase().includes('re_') && !JSON.stringify(b).includes('GMAIL'), 'La contraseña de Gmail no viaja desde la app');
   await page.getByTestId('enviar-correo').getByText('✓ Enviado').waitFor();
   ok(true, 'El historial muestra el envío con éxito');
   await page.screenshot({ path: `${OUT}/C1_enviado.png` });
@@ -73,7 +74,7 @@ async function abrir(page, folio) {
   await abrir(page, 'COT-0007');
   await page.getByRole('button', { name: '✉ Enviar por correo' }).click();
   await page.locator('.errores').getByText('Modo prueba: solo se puede enviar a yo@gmail.com.').waitFor();
-  ok(true, 'Si Resend o el modo prueba lo rechazan, se ve el error');
+  ok(true, 'Si Gmail lo rechaza, se ve el error');
   ok(await page.getByTestId('enviar-correo').getByText(/✗ Error/).count() === 1, 'Y queda en el historial como error');
   await page.screenshot({ path: `${OUT}/C2_error.png` });
   await page.close();
@@ -85,6 +86,26 @@ async function abrir(page, folio) {
   ok(await page.getByRole('button', { name: '✉ Enviar por correo' }).count() === 0, 'Cliente sin correo: no aparece el botón');
   await abrir(page, 'COT-0009');
   ok(await page.getByRole('button', { name: '✉ Enviar por correo' }).count() === 0, 'Cotización cancelada: no aparece el botón');
+  await page.close();
+}
+{
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const st = await sesion(page, { status: 200, json: { ok: true } }, D);
+  page.on('dialog', (d) => d.accept());
+  await abrir(page, 'COT-0007');
+  const b = page.getByRole('button', { name: '🗑 Eliminar cotización' });
+  ok(await b.isDisabled(), 'Director: «Eliminar cotización» pide nota primero');
+  await page.getByLabel('Nota para eliminar la cotización').fill('Prueba');
+  await b.click(); await page.getByRole('heading', { name: 'Cotizaciones', exact: true }).waitFor();
+  const e = st.rpc.find((x) => x.t === 'eliminar_cotizacion');
+  ok(e && e.b.p_id === 7 && e.b.p_motivo === 'Prueba', 'Elimina con la nota y regresa a la lista');
+  await page.close();
+}
+{
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await sesion(page, { status: 200, json: { ok: true } });
+  await abrir(page, 'COT-0007');
+  ok(await page.getByTestId('eliminar-cotizacion').count() === 0, 'La vendedora no ve «Eliminar cotización»');
   await page.close();
 }
 await browser.close();

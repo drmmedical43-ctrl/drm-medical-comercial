@@ -145,6 +145,8 @@ function EditorCotizacion({ id, onSalir }: { id: number | null; onSalir: () => v
         }} /> : null;
       })()}
 
+      {guardada && perfil?.rol === 'director' && <EliminarCotizacion cot={guardada} onListo={onSalir} />}
+
       {/* Selector FIJO (sticky): se queda arriba mientras bajas por la lista */}
       {editable && <SelectorProductos productos={datos.productos} onAgregar={agregar} />}
 
@@ -226,6 +228,31 @@ function EnviarPorCorreo({ cot, correo, cliente, renglones }: { cot: Cotizacion;
           ))}</tbody>
         </table>
       )}
+    </div>
+  );
+}
+
+/** Solo el director: elimina la cotización (cualquier estado) con una nota; queda copia en bitácora. */
+function EliminarCotizacion({ cot, onListo }: { cot: Cotizacion; onListo: () => void }) {
+  const [nota, setNota] = useState(''); const [error, setError] = useState(''); const [trabajando, setTrabajando] = useState(false);
+  async function eliminar() {
+    if (!window.confirm(`¿Eliminar ${cot.folio} para siempre?`)) return;
+    setError(''); setTrabajando(true);
+    const { error: e } = await supabase.rpc('eliminar_cotizacion', { p_id: cot.id, p_motivo: nota });
+    setTrabajando(false);
+    if (e) { setError(mensajeError(e)); return; }
+    onListo();
+  }
+  return (
+    <div className="tarjeta" data-testid="eliminar-cotizacion">
+      <div className="fila entre">
+        <span className="muted">Director: eliminar esta cotización (p. ej. de prueba o con error) para volver a hacerla.</span>
+        <div className="fila">
+          <input className="caja" style={{ maxWidth: 260 }} aria-label="Nota para eliminar la cotización" placeholder="Nota: por qué se elimina" value={nota} onChange={(e) => setNota(e.target.value)} />
+          <button className="btn peligro" disabled={trabajando || !nota.trim()} onClick={eliminar}>🗑 Eliminar cotización</button>
+        </div>
+      </div>
+      {error && <div className="errores">{error}</div>}
     </div>
   );
 }

@@ -1,0 +1,91 @@
+# Fase 7 · Conexiones finales y revisión completa de casos (v12)
+
+**Resultado:** todas las pruebas pasan sobre bases nuevas con los scripts 01 a 18.
+
+| Prueba | Casos |
+|---|---|
+| Base de datos, fases 1 a 7 (11 archivos) | 311 |
+| Folios con capturas simultáneas (2 vendedores × 200 solicitudes) | 404 folios consecutivos, ninguno repetido |
+| Pantallas, fases 2 a 7 | 140 |
+| Lógica de la app (vitest) | 29 |
+
+Resultados completos: `docs/fase7/resultado_base_datos_todas.txt` y `docs/fase7/resultado_pantallas_todas.txt`.
+
+## Qué se construyó
+
+### Tipo de cambio del dólar (script 18 y función `tipo-cambio`)
+- **Fuente oficial:** Banxico, tipo de cambio FIX (serie SF43718, API SIE). Lo trae una Edge Function de Supabase y lo guarda en `tipo_cambio`. La clave de servicio solo vive en el servidor de Supabase, nunca en la app.
+- **Cuándo se actualiza:** de lunes a viernes a las 12:30 de Mazatlán (pg_cron + pg_net), y además la app lo pide una vez si el dato no es del día.
+- **Respaldo:** si no hay dato del día se usa el último oficial, con su fecha y «hace N días». Si nunca hubo uno, el 17.34 del Excel, etiquetado «Respaldo del Excel (17.34)» y en aviso amarillo.
+- **Dónde se ve:** Catálogo (aviso arriba y columna «USD ref.») y el pie del documento formal (con la referencia en dólares del total).
+
+### Documento formal y compartir en PNG
+- **Cotización:** botón «Documento formal · PNG, WhatsApp y correo». El documento lleva:
+  - logo real y banda celeste #00b0f0 con «COTIZACIÓN» y el folio;
+  - datos del cliente (RFC y dirección fiscal si los tiene) y quién atiende;
+  - renglones con el precio aplicado (con descuento), subtotal, IVA y total;
+  - tipo de cambio con su fuente y fecha.
+- **Solicitud:** el mismo documento como SOL. FACTURA (banda turquesa) o SOL. REMISIÓN (banda ámbar, sin IVA), con método y forma de pago, uso CFDI y anticipo.
+- **Botones:**
+  - «Compartir PNG»: en el celular abre la hoja de compartir (WhatsApp, correo, etc.) con la imagen.
+  - «Descargar PNG»: imagen al doble de resolución.
+  - «WhatsApp»: abre el chat del cliente (52 + sus 10 dígitos) con el mensaje.
+  - «Correo»: abre un correo al cliente con asunto y mensaje. Solo aparece activo si el cliente tiene correo.
+
+### WhatsApp y correo en Cobranza
+En el detalle de una cuenta abierta, «Recordar por WhatsApp» y «Recordar por correo» abren el chat o el correo del cliente con el folio, el saldo y el vencimiento.
+
+## Publicación en Vercel y Supabase (lo haces tú: desde aquí no tengo acceso a tus cuentas)
+
+1. **Extensiones** (Database › Extensions): activa `pg_cron` y `pg_net`. Con eso, las checklists se generan solas a las 6:00 y el tipo de cambio se actualiza a las 12:30.
+2. **SQL:** en el SQL Editor de Supabase corre `17_ajustes_fase6.sql` y luego `18_fase7_tipo_cambio.sql`. Si activas las extensiones después, vuelve a correr el 17 y el 18; los dos se pueden correr de nuevo sin error.
+3. **Token de Banxico:** pide el token gratuito en banxico.org.mx › SieAPIRest › «Token». Guárdalo en Supabase › Edge Functions › Secrets como `BANXICO_TOKEN`.
+4. **Edge Function:** con la CLI de Supabase, corre `supabase functions deploy tipo-cambio --no-verify-jwt`. La carpeta es `supabase/functions/tipo-cambio`, con `index.ts` y `banxico.ts`. Va sin JWT porque solo escribe el dato oficial de Banxico y la llama el cron.
+5. **Vercel:**
+   - New Project › importa `drmmedical43-ctrl/drm-medical-comercial`. Vercel detecta Vite: Build `npm run build`, Output `dist`.
+   - En Environment Variables pon solo `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` (los de `.env.example`). Nunca pongas la service_role.
+   - `vercel.json` ya redirige las rutas internas (/cobranza, /renta…) a la app.
+6. **Supabase Auth** (Authentication › URL Configuration): pon como Site URL el dominio de Vercel (por ejemplo `https://drm-medical-comercial.vercel.app`) y agrégalo a Redirect URLs.
+7. **Probar en el celular:** abre el dominio, inicia sesión y usa «Agregar a pantalla de inicio» para instalarla como app (PWA).
+
+## Revisión completa de casos v10 + v12
+
+Cada caso del documento, con la prueba que lo cubre y su resultado. Todas las pruebas se corrieron hoy sobre bases nuevas.
+
+| Caso | Números exactos | Prueba | Resultado |
+|---|---|---|---|
+| **v10** Código 102 a $950 (no $1,300) | lista $950 | I4, Q3 (06) | PASA |
+| **v10** Código 2 a $1,500 (no $4,200) | lista $1,500 | I5, Q4 (06) | PASA |
+| **v10** FACT-0002 por $928 | $800 + $128 | V1, R1-2 (07) | PASA |
+| **v10** Código 176 | $59.28 + $9.48 = $68.76 | Q2 (06) | PASA |
+| **v10** Cotización 620/210 | 3 × 620 + 2 × 210 = $4,200 | Q1 (06) | PASA |
+| **v10** Descuento $360 contra lista $400 y rechazo arriba de lista | $835.20; $401 rechazado | Q5, Q6 (06), R1a (03) | PASA |
+| **v10** Entrega con foto obligatoria | | V4, V5, V8 (07); pantalla Envíos (F3) | PASA |
+| **v10** Cobranza FACT-0002 $2,436 con anticipo $436, abono $500 y liquidación $1,500 | financiado $2,000 | R2-4 (08) | PASA. Con R2 (confirmado por ti el 2026-12-08) $2,000 financiados son contado y no nace cuenta. El abono y la liquidación exacta se prueban con S2 a S6 (08). |
+| **v10** Papelería PF/PM y su reutilización | | S2 (02), E3 a E7 (06) | PASA |
+| **v10** Procedimientos y «Re-utilizar» | A8 11 × $1,500 + IVA = $19,140 | P1 a P9 (07, 08) | PASA. El folio de la prueba es otro, porque depende del orden de captura. |
+| **v10** Reestructuras 60→90 y 90→30, rechazo a gerente | | RE1, RE3 (08), RE (02) | PASA |
+| **R1** Desde cotización 2 × 620 a $360 | $720 + $115.20 = $835.20 | R1-1 (07), R1b (03) | PASA |
+| **R1** Sin cotización, lista $400 | $800 + $128 = $928 | R1-2 (07), R1c (03) | PASA |
+| **R1** Editar precio en la solicitud | rechazado | R1-3a, R1-3c (07) | PASA |
+| **R1** Cirugía 3 × 620 a $360, consumo 2 | A8 $720 + $115.20 = $835.20 | R1-4, R1-5 (07) | PASA |
+| **R2** $30,000 − $8,000 | $22,000 → C, 30 días | R2-1 (08) | PASA |
+| **R2** $60,000 − $15,000 | $45,000 → B, 60 días | R2-2 (08) | PASA |
+| **R2** $12,000 − $3,000 | $9,000 → contado | R2-3 (08) | PASA |
+| **R3** $69,600 abierto, crédito de $20,000 | nace con autorización especial | R3-1 (08) | PASA |
+| **R3** Gerente intenta autorizar | rechazado | R3-2 (08), R3 (02) | PASA |
+| **R3** Cobranza aprueba con motivo | bitácora con quién, cuándo, motivo, $69,600 y $20,000 | R3-4, R3-6 (08) | PASA |
+| **R4** Rangos | $10,000.00 contado · $10,000.01 C · $50,000.00 B · $50,000.50 A | R4-1 a R4-4 (08) | PASA |
+| **Seguridad** Vendedor lee `producto_costos` | 0 filas, escritura rechazada | S1, S1b (02), I9 (06) | PASA |
+| **Seguridad** Vendedor abre fotos del expediente | sin acceso | S2b, S2c (02), E6 (06) | PASA |
+| **Cuenta** $20,000 vencida + abono $5,000 | saldo $15,000, EXTREMA cerrada, vencida sigue | C0, C2 (02), S1, S2 (08) | PASA |
+| **Folios** Dos usuarios al mismo tiempo | 404 consecutivos y sin repetirse | `04_folios_concurrentes.sh` | PASA |
+| **Renta** Torre del 10 al 11 de diciembre y otra el 11 | rechazada por traslape | RN1 (12) | PASA |
+| **Renta** Regreso sin foto | rechazado | RG1 (12) | PASA |
+| **Renta** Regreso con componente faltante | en revisión y aviso a gerente_comercial y director | RG2 a RG4 (12); pantalla (F6) | PASA |
+| **Checklist** Almacén abre la app en la mañana | ve su checklist del día primero | CK2 (12); pantalla (F6) | PASA |
+| **Fase 7** Tipo de cambio oficial con fecha y respaldo 17.34 | | TC1 a TC6 (14); pantalla (F7) | PASA |
+
+## Pendientes que siguen marcados (no se inventaron pantallas)
+
+Lote, caducidad, FEFO, reserva de producto, compatibilidad y conciliación general.

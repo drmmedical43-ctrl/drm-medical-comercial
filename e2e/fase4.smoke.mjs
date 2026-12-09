@@ -112,6 +112,10 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
 
   await page.getByRole('cell', { name: /FACT-0013/ }).click();
   await page.getByText('Registrar pago').waitFor();
+  const wa = await page.getByRole('link', { name: 'Recordar por WhatsApp' }).getAttribute('href');
+  ok(wa?.startsWith('https://wa.me/526691000000?text=') && decodeURIComponent(wa.split('text=')[1]).includes('FACT-0013 tiene un saldo de $20,000.00, vencido desde el'),
+    'Fase 7: «Recordar por WhatsApp» abre el chat del cliente con su saldo y vencimiento');
+  ok(await page.getByRole('link', { name: 'Recordar por correo' }).count() === 0, 'Fase 7: sin correo registrado no ofrece «Recordar por correo»');
   await page.getByLabel('Monto del pago').fill('5000');
   await page.getByRole('button', { name: 'Registrar', exact: true }).click(); await page.waitForTimeout(300);
   const pago = rpcs.find((x) => x.fn === 'registrar_pago');

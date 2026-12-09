@@ -10,6 +10,7 @@ import { ESTADO_CUENTA, SECCIONES, alertaPrincipal, exportarDeudores, type Cuent
 import type { Cliente, Credito, EstadoPapeleria, HistorialCredito, KpiCobranza, Perfil, Solicitud } from '../lib/types';
 import Modal from '../components/Modal';
 import DetalleSolicitud from '../components/DetalleSolicitud';
+import { enlaceCorreo, enlaceWhatsApp } from '../lib/compartir';
 
 type Pestana = 'cuentas' | 'creditos' | 'favor' | 'kpi';
 
@@ -119,12 +120,13 @@ function DetalleCuenta({ cuenta, onCerrar }: { cuenta: CuentaCobranza; onCerrar:
   const { perfil } = useAuth();
   const decide = decideCredito(perfil?.rol);
   const { datos, recargar } = useCarga(async () => {
-    const [c, pagos, restr] = await Promise.all([
+    const [c, pagos, restr, cli] = await Promise.all([
       q<CuentaCobranza>(supabase.from('v_cobranza_cuentas').select('*').eq('id', cuenta.id).single()),
       q<PagoCobranza[]>(supabase.from('cobranza_pagos').select('*').eq('cuenta_id', cuenta.id).order('id')),
       q<Restructura[]>(supabase.from('cobranza_restructuras').select('*').eq('cuenta_id', cuenta.id).order('id')),
+      q<Cliente | null>(supabase.from('clientes').select('*').eq('id', cuenta.cliente_id).maybeSingle()),
     ]);
-    return { c, pagos, restr };
+    return { c, pagos, restr, cli };
   }, [cuenta.id]);
   const [tipo, setTipo] = useState<'abono' | 'liquidacion'>('abono');
   const [monto, setMonto] = useState('');
@@ -134,7 +136,8 @@ function DetalleCuenta({ cuenta, onCerrar }: { cuenta: CuentaCobranza; onCerrar:
   const [cambio, setCambio] = useState(false);
   const [verSol, setVerSol] = useState(false);
   if (!datos) return <Modal titulo="Cuenta" onCerrar={() => onCerrar(cambio)}><div className="cargando">Cargando…</div></Modal>;
-  const { c, pagos, restr } = datos;
+  const { c, pagos, restr, cli } = datos;
+  const recordatorio = `Hola, ${c.cliente}. Le recordamos de DRM Medical que su cuenta ${c.folio ?? ''} tiene un saldo de ${pesos(c.saldo)}${c.fecha_vencimiento ? (c.alerta_vencida ? `, vencido desde el ${fecha(c.fecha_vencimiento)}` : ` con vencimiento el ${fecha(c.fecha_vencimiento)}`) : ''}. Quedamos atentos. Gracias.`;
   const a = alertaPrincipal(c);
   const abierta = !c.provisional && Number(c.saldo) > 0;
 
@@ -151,6 +154,10 @@ function DetalleCuenta({ cuenta, onCerrar }: { cuenta: CuentaCobranza; onCerrar:
         {a ? <span className={`etiqueta ${a.clase}`}>{a.texto}</span> : <span className={`etiqueta ${c.estado}`}>{ESTADO_CUENTA[c.estado]}</span>}
         <span className="etiqueta">{c.seccion === 'otros' ? 'Otros plazos' : `Sección ${c.seccion} días`}</span>
         {c.solicitud_id && <button className="btn texto chico" onClick={() => setVerSol(true)}>Ver solicitud</button>}
+        {abierta && cli && <>
+          <a className="btn verde chico" href={enlaceWhatsApp(cli.telefono, recordatorio)} target="_blank" rel="noopener">Recordar por WhatsApp</a>
+          {cli.correo && <a className="btn marino chico" href={enlaceCorreo(cli.correo, `Saldo de su cuenta ${c.folio ?? ''} · DRM Medical`, recordatorio)}>Recordar por correo</a>}
+        </>}
       </div>
       <div className="rejilla">
         <div className="kpi"><div className="k-t">Total</div><div className="k-v">{pesos(c.total)}</div></div>

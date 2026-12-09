@@ -1,0 +1,152 @@
+PASA   Vendedor abre en Rendimiento (su pantalla de trabajo)
+PASA   Vendedor: la app ni siquiera pide producto_costos
+PASA   Vendedor: catálogo sin columnas de costo/utilidad
+PASA   Vendedor: sin botón de importar
+PASA   Selector fijo: al elegir, el insumo baja a la lista y el buscador queda limpio
+PASA   Descuento 620 a $360: total con IVA Total $835.20
+PASA   Se muestra el descuento 10.00 % contra lista $400
+PASA   Precio $401 arriba de lista: marcado en rojo
+PASA   Precio arriba de lista: no se guarda
+PASA   Selector fijo sigue visible arriba tras desplazarse (y=50)
+PASA   Guarda con guardar_cotizacion: 620 a $360, estado confirmada
+PASA   Cliente sin RFC marcado como solo remisión de contado
+PASA   Expediente: el vendedor puede subir pero no tiene «Ver»
+PASA   Expediente: muestra los 2 documentos que faltan para subir
+PASA   gerente_comercial abre en Rendimiento general
+PASA   gerente_comercial ve costo y utilidad
+PASA   Alerta de stock visible (102: 3 de mínimo 5)
+PASA   Vista previa contra catálogo actual: 0 nuevos · 0 se actualizan · 177 sin cambio
+PASA   Vista previa avisa 621 y 1000 con precio $0 (entran inactivos)
+
+PASA: 19  FALLA: 0
+PASA   R1 en pantalla: la solicitud indica precio heredado y congelado
+PASA   R1 en pantalla: precio y cantidad de la cotización no se editan
+PASA   R1 en pantalla: 2 × $360 + IVA = $835.20
+PASA   R1: la app manda solo código, cantidad y renglón de cotización; nunca el precio
+PASA   R2 en pantalla: Financiado $26,800.00 → nivel B, 60 días
+PASA   R2: el anticipo se captura en la solicitud y se manda con ella
+PASA   Cliente sin RFC: factura deshabilitada, solo remisión de contado
+PASA   Vendedor: no puede marcar entregado
+PASA   Entrega abre en Envíos
+PASA   Entrega: sube la foto a evidencias/envios/9/1796785985836.jpg y la base la verifica al marcar
+PASA   Almacén abre en Almacén
+PASA   Cirugía: consumo 2 + devuelto bueno 1 enviado a la base
+
+PASA: 12  FALLA: 0
+PASA   Cobranza abre en su pantalla de trabajo (Cobranza)
+PASA   Aviso de cuentas EXTREMA arriba de la lista
+PASA   Sección 30 días muestra solo sus cuentas (la de 90 va en su sección)
+PASA   La alerta EXTREMA se muestra tal como la derivó la vista
+PASA   Sección 90 días muestra la cuenta de $69,600
+PASA   Excel de deudores se descarga como deudores_2026-12-08.xlsx
+PASA   Excel: 3 deudores (EXTREMA primero) + renglón TOTAL; la cuenta liquidada no aparece
+PASA   Excel: total de saldos $20,000 + $22,000 + $69,600 = $111,600
+PASA   Fase 7: «Recordar por WhatsApp» abre el chat del cliente con su saldo y vencimiento
+PASA   Fase 7: sin correo registrado no ofrece «Recordar por correo»
+PASA   Abono de $5,000: la app manda cuenta, tipo y monto (el saldo lo recalcula la vista)
+PASA   Liquidación: el monto es el saldo exacto y no se edita
+PASA   Restructurar plazo 30 → 90 con motivo
+PASA   R3: el crédito nuevo muestra «requiere autorización especial» con el saldo abierto de $69,600
+PASA   Historial: $69,600 abierto sin liquidar → recomendación «Precaución»
+PASA   R3: «Aceptar» bloqueado hasta dar la autorización especial
+PASA   R3: Cobranza da la autorización especial con motivo
+PASA   Saldo a favor: sin anotar la decisión del cliente no se puede autorizar
+PASA   Saldo a favor: Cobranza aplica $1,000 a una cuenta del mismo cliente con la decisión del cliente
+PASA   gerente_comercial no ve botones para decidir ni para R3
+PASA   gerente_comercial ve los saldos a favor pero no autoriza su uso
+PASA   gerente_comercial no puede restructurar
+PASA   KPI Día: 2026-12-08 a 2026-12-08
+PASA   KPI Semana: del lunes a hoy
+PASA   KPI Mes: del día 1 a hoy
+PASA   KPI Personalizado: 1 al 30 de noviembre
+PASA   Flujo de trabajo: en revisión, no aceptado y monto menor sí; el «aceptado» sin aviso no aparece
+PASA   La nota de Cobranza llega al vendedor
+PASA   Monto menor: $5,000 de anticipo no alcanza (faltan $3,000)
+PASA   Con $8,000: financiado $22,000 → nivel C, 30 días
+PASA   Monto menor: la app manda el anticipo nuevo; la base valida
+PASA   Recorte a 12 piezas: aún pasa por $880
+PASA   Recorte a 11 piezas: manda solo cantidades (precio congelado)
+PASA   «Enterado» marca el aviso como visto
+PASA   El vendedor no tiene Cobranza en su menú
+
+35 de 35 casos de pantalla pasan
+PASA   El vendedor abre en su Rendimiento personal
+PASA   Por omisión: Mes (del día 1 a hoy), sin pedir otro vendedor
+PASA   El vendedor no tiene filtro de vendedores ni comparativo
+PASA   La gráfica de ventas por día se dibuja
+PASA   Mis metas: lleva $464 de $1,000 (46.4%) del mes
+PASA   Mis metas: crecimiento ▼ −42% contra el mes pasado (con flecha, no solo color)
+PASA   Gráfica de metas: este mes, mes pasado y la línea de la meta
+PASA   El vendedor no puede ponerse metas
+PASA   Día: hoy a hoy
+PASA   KPI Ventas del día: $1,264.00
+PASA   Semana: del lunes a hoy
+PASA   El director abre en Rendimiento general
+PASA   El director ve el avance de metas pero no las captura (solo gerente_comercial)
+PASA   Comparativo por vendedor con tabla
+PASA   Personalizado pide las dos fechas antes de consultar
+PASA   Personalizado: 1 al 30 de noviembre
+PASA   Vista de tabla de la gráfica: 30 días
+PASA   Filtro por vendedor: manda el id del vendedor
+PASA   Con un vendedor elegido, el título cambia y no hay comparativo
+PASA   gerente_comercial abre en Rendimiento general con filtro de vendedor
+PASA   Rendimiento no muestra costos ni utilidades
+PASA   gerente_comercial pone meta semanal ($400) y mensual ($1,500) a Vendedor Dos
+
+22 de 22 casos de pantalla pasan
+PASA   Con puntos sin marcar, la app abre primero en la Checklist del día
+PASA   Muestra cuántos puntos faltan
+PASA   Se distinguen los puntos del puesto, los personales y los que pone la app (ventas bajas → prospectos)
+PASA   El vendedor solo ve su checklist (no la de otros puestos)
+PASA   Marca «Hecho» con la función de la base (quién y hora los pone la base)
+PASA   Se ve quién lo marcó y a qué hora
+PASA   El vendedor solo ve sus rentas
+PASA   Calendario: los días de su renta salen como reservados
+PASA   El vendedor no registra salida/regreso ni administra equipos
+PASA   Fechas que chocan con otra renta: avisa y no deja registrar
+PASA   El importe viene con la tarifa fija que puso el director ($15,000)
+PASA   Sin importe no se registra
+PASA   Importe distinto a la tarifa: pide el motivo
+PASA   El cliente pide IVA: total $20,880 ($18,000 + IVA)
+PASA   Nueva renta a crédito con IVA: importe $18,000, anticipo $3,000 y el motivo
+PASA   Cancelar pide motivo
+PASA   El vendedor cancela su renta reservada con motivo
+PASA   Con la checklist ya marcada, almacén abre en su pantalla de trabajo
+PASA   Almacén no cancela rentas
+PASA   Salida sin foto: no se registra
+PASA   Salida con componentes sin revisar: no se registra
+PASA   Salida incompleta (1 de 2 cables): no sale
+PASA   La foto se sube reducida a evidencias/rentas/5/salida/ y se manda su ruta
+PASA   Manda la revisión de los 3 componentes
+PASA   Regreso con faltante: avisa que el equipo quedará en revisión
+PASA   El regreso incompleto se registra con foto, faltante y nota
+PASA   El director también abre en su checklist si tiene puntos sin marcar
+PASA   Banner de aviso: la torre regresó incompleta
+PASA   Pendientes al cierre por persona: Almacén Uno 1 de 3, con lo no hecho y lo sin marcar
+PASA   Cada vendedor tiene su propia checklist (personal y por puesto)
+PASA   Dirección captura un punto personal para Vendedor Dos y se agrega a su checklist de hoy
+PASA   El equipo se ve «En revisión»
+PASA   Se puede ver la foto de la salida
+PASA   Director libera el equipo con motivo
+PASA   «Atendido» quita el aviso del banner
+PASA   El director pone la tarifa fija de la torre ($15,000)
+PASA   Director agrega un componente a la torre
+PASA   gerente_comercial ve la tarifa pero solo el director la pone
+PASA   Checklist marcada (aunque sea «no hecho»): cobranza abre en Cobranza
+PASA   Cobranza tiene Checklist en el menú y no Renta
+
+40 de 40 casos de pantalla pasan
+PASA   Sin dato oficial: el catálogo muestra el 17.34 del Excel etiquetado como respaldo (en aviso)
+PASA   Código 102 ($950) en dólares de referencia: USD 54.79
+PASA   Como el dato no es de hoy, la app pide una vez la actualización a la función de Banxico
+PASA   Documento formal: banda COTIZACIÓN, folio, cliente y RFC
+PASA   Documento formal: 2 × 620 a $360 = $720 + IVA $115.20 = $835.20
+PASA   Pie con tipo de cambio oficial y su fecha; referencia en dólares USD 45.80
+PASA   Banda celeste #00b0f0
+PASA   Con el dato oficial de hoy no vuelve a pedir la actualización
+PASA   Descarga COT-0007.png (PNG real, al doble de resolución)
+PASA   WhatsApp abre el chat del cliente (52 + 10 dígitos) con el mensaje
+PASA   Correo abre un correo al cliente con asunto y mensaje
+PASA   Celular: «Compartir PNG» manda la imagen a la hoja de compartir (WhatsApp, correo…)
+
+12 de 12 casos de pantalla pasan

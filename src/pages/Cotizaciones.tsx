@@ -9,6 +9,8 @@ import type { Cliente, Cotizacion, CotizacionItem, EstadoCot, Producto, Renglon 
 import SelectorProductos from '../components/SelectorProductos';
 import Renglones from '../components/Renglones';
 import ClientePicker from '../components/ClientePicker';
+import CompartirDocumento from '../components/DocumentoFormal';
+import { r2 } from '../lib/calculos';
 
 export default function Cotizaciones() {
   const { perfil } = useAuth();
@@ -69,6 +71,7 @@ function EditorCotizacion({ id, onSalir }: { id: number | null; onSalir: () => v
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
   const [guardando, setGuardando] = useState(false);
+  const [compartir, setCompartir] = useState(false);
 
   async function cargarDe(cotId: number) {
     const cot = await q<Cotizacion>(supabase.from('cotizaciones').select('*').eq('id', cotId).single());
@@ -120,6 +123,21 @@ function EditorCotizacion({ id, onSalir }: { id: number | null; onSalir: () => v
       </div>
       {!editable && <div className="aviso">{guardada?.estado !== 'en_espera' ? `Esta cotización está ${ESTADO_COT[guardada!.estado].toLowerCase()}: ya no se modifica.` : 'Solo quien hizo la cotización puede modificarla.'}</div>}
       {msg && <div className="exito">{msg}</div>}
+      {guardada && guardada.estado !== 'cancelada' && (
+        <div className="tarjeta fila entre">
+          <span className="muted">Documento formal de la cotización para el cliente.</span>
+          <button className="btn marino" onClick={() => setCompartir(true)}>📄 Documento formal · PNG, WhatsApp y correo</button>
+        </div>
+      )}
+      {compartir && guardada && (() => {
+        const cli = datos.clientes.find((c) => c.id === guardada.cliente_id);
+        return cli ? <CompartirDocumento onCerrar={() => setCompartir(false)} d={{
+          tipo: 'cotizacion', folio: guardada.folio, fecha: guardada.fecha, cliente: cli,
+          vendedor: guardada.vendedor_id === perfil?.id ? (perfil?.nombre || null) : null,
+          lineas: renglones.map((r) => ({ codigo: r.codigo, descripcion: r.descripcion, cantidad: r.cantidad, precio: r.precio_aplicado, importe: r2(r.precio_aplicado * r.cantidad) })),
+          subtotal: Number(guardada.subtotal), iva: Number(guardada.iva), total: Number(guardada.total),
+        }} /> : null;
+      })()}
 
       {/* Selector FIJO (sticky): se queda arriba mientras bajas por la lista */}
       {editable && <SelectorProductos productos={datos.productos} onAgregar={agregar} />}
@@ -154,7 +172,7 @@ function EditorCotizacion({ id, onSalir }: { id: number | null; onSalir: () => v
       )}
       {guardada?.estado === 'confirmada' && (
         <div className="tarjeta fila entre">
-          <p className="muted" style={{ margin: 0 }}>La solicitud hereda los precios de esta cotización (con su descuento) y los congela. Documento formal y compartir en PNG: Fase 7.</p>
+          <p className="muted" style={{ margin: 0 }}>La solicitud hereda los precios de esta cotización (con su descuento) y los congela.</p>
           {guardada.vendedor_id === perfil?.id && <button className="btn marino" onClick={() => nav(`/solicitudes?cotizacion=${guardada.id}`)}>Generar solicitud →</button>}
         </div>
       )}

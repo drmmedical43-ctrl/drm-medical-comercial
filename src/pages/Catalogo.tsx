@@ -8,6 +8,9 @@ import { compararCatalogo, leerCatalogo, type Comparacion } from '../lib/importa
 import { leerHojas } from '../lib/leerExcel';
 import type { Producto } from '../lib/types';
 import Modal from '../components/Modal';
+import TipoCambioAviso from '../components/TipoCambioAviso';
+import { cargarTipoCambio, dolares, enDolares, type TipoCambio } from '../lib/tipoCambio';
+import { useEffect } from 'react';
 
 interface Vista { filas: Comparacion[]; errores: string[]; avisos: string[]; archivo: string }
 
@@ -16,6 +19,8 @@ export default function Catalogo() {
   const dir = esDireccion(perfil?.rol);
   const puedeStock = dir || perfil?.rol === 'almacen';
   // Solo dirección consulta costos (la tabla producto_costos ni se pide para otros puestos).
+  const [tc, setTc] = useState<TipoCambio | null>(null);
+  useEffect(() => { cargarTipoCambio().then(setTc).catch(() => setTc(null)); }, []);
   const { datos, cargando, recargar } = useCarga(async () => {
     const productos = await cargarProductos(dir || puedeStock);
     const costos = dir ? await q<{ codigo: number; costo_unitario: number }[]>(supabase.from('producto_costos').select('codigo,costo_unitario')) : [];
@@ -59,6 +64,7 @@ export default function Catalogo() {
           </div>
         )}
       </div>
+      <TipoCambioAviso tc={tc} />
       {msg && <div className="exito">{msg}</div>}
       {puedeStock && alertas.length > 0 && (
         <div className="alerta-caja roja"><b>⚠️ {alertas.length} producto(s) en o bajo el stock mínimo:</b> {alertas.slice(0, 8).map((a) => `${a.codigo} (${a.stock}/${a.stock_minimo})`).join(', ')}{alertas.length > 8 && '…'}</div>
@@ -70,13 +76,13 @@ export default function Catalogo() {
       <div className="tarjeta tabla-caja">
         <table className="tabla">
           <thead><tr>
-            <th>Código</th><th>Producto</th><th className="num">Precio de lista</th><th className="num">Desc. distrib.</th>
+            <th>Código</th><th>Producto</th><th className="num">Precio de lista</th><th className="num">USD ref.</th><th className="num">Desc. distrib.</th>
             <th className="num">Stock</th><th className="num">Mín.</th>
             {dir && <><th className="num">Costo</th><th className="num">Utilidad</th><th className="num">Util. %</th></>}
             {puedeStock && <th />}
           </tr></thead>
           <tbody>
-            {filas.length === 0 && <tr><td colSpan={10} className="muted">Sin artículos. {dir && 'Importa el Excel del catálogo.'}</td></tr>}
+            {filas.length === 0 && <tr><td colSpan={11} className="muted">Sin artículos. {dir && 'Importa el Excel del catálogo.'}</td></tr>}
             {filas.map((p) => {
               const costo = datos.costos.get(p.codigo);
               const util = costo != null ? Number(p.precio_lista) - costo : null;
@@ -86,6 +92,7 @@ export default function Catalogo() {
                   <td><b>{p.codigo}</b></td>
                   <td>{p.nombre}{!p.activo && <> <span className="etiqueta inactivo">inactivo</span></>}</td>
                   <td className="num">{pesos(p.precio_lista)}</td>
+                  <td className="num muted">{tc ? dolares(enDolares(Number(p.precio_lista), tc)) : '—'}</td>
                   <td className="num">{p.descuento_distribuidores_pct != null ? `${Number(p.descuento_distribuidores_pct)}%` : '—'}</td>
                   <td className="num">{bajo ? <span className="etiqueta vencida">{p.stock}</span> : p.stock}</td>
                   <td className="num">{p.stock_minimo}</td>
@@ -101,7 +108,7 @@ export default function Catalogo() {
           </tbody>
         </table>
       </div>
-      <p className="muted">Precios de lista tomados solo de las hojas «Datos» y «ARTICULOS» del Excel. El precio en dólares con tipo de cambio oficial llega en la Fase 7.</p>
+      <p className="muted">Precios de lista tomados solo de las hojas «Datos» y «ARTICULOS» del Excel. El precio en dólares es solo de referencia, con el tipo de cambio de arriba.</p>
 
       {editar && <EditarProducto p={editar === 'nuevo' ? null : editar} costo={editar === 'nuevo' ? undefined : datos.costos.get(editar.codigo)}
         onCerrar={(m) => { setEditar(null); if (m) { setMsg(m); recargar(); } }} />}

@@ -1,0 +1,33 @@
+================ Tipo de cambio del dólar: oficial con fecha, respaldo etiquetado ================
+ fecha | valor |                       fuente                        | es_respaldo | dias_atraso 
+-------+-------+-----------------------------------------------------+-------------+-------------
+       | 17.34 | Respaldo del Excel (17.34): aún no hay dato oficial | t           |            
+
+                                     ok                                     
+----------------------------------------------------------------------------
+ PASA   TC1 Sin dato oficial: usa 17.34 del Excel, etiquetado como respaldo
+
+                                                    rechazo                                                     
+----------------------------------------------------------------------------------------------------------------
+ PASA   TC2 Un usuario de la app escribe el tipo de cambio → rechazado: permission denied for table tipo_cambio
+
+   fecha    |  valor  |           fuente            | es_respaldo | dias_atraso 
+------------+---------+-----------------------------+-------------+-------------
+ 2026-12-07 | 18.2345 | Banxico FIX (serie SF43718) | f           |           1
+
+                                              ok                                               
+-----------------------------------------------------------------------------------------------
+ PASA   TC3 Con datos oficiales: el más reciente, con su fecha y fuente (y cuántos días tiene)
+
+                       ok                       
+------------------------------------------------
+ PASA   TC4 El dato de hoy reemplaza al de ayer
+
+                                  ok                                  
+----------------------------------------------------------------------
+ PASA   TC5 Para una fecha pasada usa el oficial vigente en esa fecha
+
+                                     ok                                      
+-----------------------------------------------------------------------------
+ PASA   TC6 Código 102 ($950) en dólares de referencia con 18.30 = 51.91 USD
+

@@ -1,0 +1,322 @@
+===== 02_casos_fase1
+ PASA   S1 Vendedor lee producto_costos → filas visibles: 0
+ PASA   S1b Vendedor escribe un costo → rechazado: permission denied for table producto_costos
+ PASA   S1c Vendedor modifica costo → sin acceso (RLS: 0 filas afectadas)
+ PASA   S1d Ninguna otra tabla o vista expone costo
+ PASA   S1e gerente_comercial sí lee costos → filas: 2
+ PASA   S1f Sin sesión (anon) lee catálogo → rechazado: permission denied for table productos
+ PASA   S1g Sin sesión (anon) lee costos → rechazado: permission denied for table producto_costos
+ PASA   S2 Vendedor sube papelería de su cliente → guardado
+ PASA   S2b Vendedor abre/descarga fotos del expediente → archivos visibles: 0 (sin URL firmada posible)
+ PASA   S2c Vendedor consulta registros del expediente → filas visibles: 0
+ PASA   S2d Vendedor sí sabe qué falta (sin ver fotos) → faltan: ine_reverso, constancia_fiscal, comprobante_domicilio
+ PASA   S2e Vendedor sube papelería a cliente de otro vendedor → rechazado: new row violates row-level security policy for table "objects"
+ PASA   S2f Vendedor consulta papelería de cliente ajeno → rechazado: Sin acceso a este cliente.
+ PASA   S2g Cobranza sí ve la foto del expediente (URL firmada permitida)
+ PASA   S2h Almacén no ve el expediente
+ PASA   C0 Antes del abono: $20,000, vencida y EXTREMA
+ PASA   C1 Saldo tras abono de $5,000 → saldo $15000.00
+ PASA   C2 EXTREMA cerrada (ya no se deriva)
+ PASA   C3 Alerta de vencida sigue
+ PASA   C4 Liquidación por monto distinto al saldo → rechazado: La liquidación debe ser por el saldo exacto ($15000.00).
+ PASA   C5 Pago mayor al saldo → rechazado: El pago ($15000.01) es mayor al saldo ($15000.00).
+ PASA   C6 Editar un pago registrado → rechazado: permission denied for table cobranza_pagos
+ PASA   C7 Editar el total/saldo de la cuenta (aun como administrador) → rechazado: El total y el anticipo de una cuenta no se modifican (el saldo se calcula solo).
+ PASA   C8 Ninguna tabla guarda saldo (solo la vista)
+ PASA   C9 Vendedor registra un pago → rechazado: permission denied for table cobranza_pagos
+ PASA   C10 Vendedor no ve Cobranza
+ PASA   B1 Modificar bitácora (como administrador) → rechazado: La bitácora es de solo inserción: no se puede modificar ni borrar.
+ PASA   B2 Borrar bitácora (como administrador) → rechazado: La bitácora es de solo inserción: no se puede modificar ni borrar.
+ PASA   B3 Vaciar bitácora (como administrador) → rechazado: La bitácora es de solo inserción: no se puede modificar ni borrar.
+ PASA   B4 Vendedor escribe en bitácora → rechazado: permission denied for table bitacora
+ PASA   B5 Vendedor no lee bitácora
+ PASA   B6 Vendedor cambia precio de lista → sin efecto, sigue $950
+ PASA   B7 Vendedor consume un folio a mano → rechazado: permission denied for sequence folio_fact_seq
+ PASA   B8 Cambio de precio sin motivo (administrador) → rechazado: Cambio de precio sin motivo: usa cambiar_precio(codigo, precio, motivo).
+===== 03_adelantos_candados
+ PASA   R1a Descuento arriba de lista ($401 vs $400) → rechazado: Precio rechazado: código 620 a $401.00 está arriba de la lista ($400.00).
+ PASA   R1b Desde cotización: $720 + $115.20 = $835.20
+ PASA   R1c Sin cotización: lista $400 → $800 + $128 = $928
+ PASA   R1d Editar precio de renglón en solicitud → rechazado: permission denied for table solicitud_items
+ PASA   RFC Factura a cliente de contado sin RFC → rechazado: Para factura o financiamiento el cliente necesita RFC válido y dirección fiscal.
+ PASA   RFC Cliente sin RFC sí compra con remisión
+ PASA   R3 gerente_comercial da autorización especial → rechazado: Solo Cobranza o Director pueden dar la autorización especial.
+ PASA   R3 gerente_comercial decide crédito → rechazado: Solo Cobranza o Director deciden créditos.
+ PASA   RE gerente_comercial restructura plazo → rechazado: Solo Cobranza o Director pueden restructurar un plazo.
+ PASA   R3 Cobranza acepta SIN autorización especial → rechazado: Requiere autorización especial (cliente con saldo abierto de $15000.00) antes de aceptarse.
+ PASA   RN1 Otra renta de la misma torre el 11 de diciembre → rechazado: conflicting key value violates exclusion constraint "renta_sin_traslape"
+ PASA   RN1b Renta del 12 de diciembre sí se acepta (sin traslape)
+ PASA   RN2 Regreso sin foto → rechazado: new row for relation "renta_movimientos" violates check constraint "renta_movimientos_foto_path_check"
+ PASA   RN2b Regreso sin foto (nulo) → rechazado: null value in column "foto_path" of relation "renta_movimientos" violates not-null constraint
+===== 06_casos_fase2
+ PASA   I1 Vendedor importa el catálogo → rechazado: Solo director o gerente_comercial importan el catálogo.
+ PASA   I2 Importar sin motivo → rechazado: El motivo es obligatorio.
+ PASA   I3 Se importan los 177 artículos → 177 en catálogo, 175 activos
+ PASA   I4 Código 102 lista $950 (no $1,300)
+ PASA   I5 Código 2 lista $1,500 (no $4,200)
+ PASA   I6 Artículos con precio $0 (621, 1000) entran inactivos
+ PASA   I7 Reimportar el mismo Excel no cambia nada (177 sin cambio)
+ PASA   I8 La importación regresa las alertas de stock (102: 3 de mínimo 5)
+ PASA   I9 Tras importar, el vendedor sigue sin ver costos → filas visibles: 0
+ PASA   I10 Vendedor cambia el precio de lista → rechazado: Solo director o gerente_comercial editan el catálogo.
+ PASA   I11 Vendedor ajusta existencias → rechazado: Solo almacén o dirección ajustan existencias.
+ PASA   I12 Director ve los 177 costos
+ PASA   CL1 Cliente de contado sin RFC ni dirección fiscal: registrado
+ PASA   CL2 RFC capturado con fecha inválida → rechazado: new row for relation "clientes" violates check constraint "clientes_rfc_check"
+ PASA   CL3 Otro vendedor registra el mismo RFC → rechazado: duplicate key value violates unique constraint "clientes_rfc_unico"
+ PASA   CL4 La app avisa que ya existe (de otro vendedor) → Dr. Persona Física · de otro vendedor
+ PASA   CL5 El vendedor 2 no ve clientes del vendedor 1
+ PASA   E1 Registrar documento sin subir el archivo → rechazado: El archivo no se subió al expediente.
+ PASA   E2 PF: INE ambos lados + constancia + comprobante = completa
+ PASA   E3 Acta constitutiva a persona física → rechazado: El acta constitutiva solo aplica a persona moral (PM).
+ PASA   E4 PM sin acta: incompleta → falta: acta_constitutiva
+ PASA   E5 PM con INE del representante + constancia + comprobante + acta = completa
+ PASA   E6 El vendedor subió todo pero no puede ver ni descargar nada del expediente
+ PASA   E7 Reutilización: el expediente sigue completo (4 vigentes) y el comprobante viejo queda como histórico
+ PASA   E8 Cobranza sí ve los 10 archivos (URL firmada)
+ PASA   Q0 Crear cotización por fuera de guardar_cotizacion → rechazado: permission denied for table cotizaciones
+ PASA   Q1 Cotización 3 × 620 + 2 × 210 sin IVA = $4,200
+ PASA   Q2 Código 176: $59.28 + IVA $9.48 = $68.76
+ PASA   Q3 Código 102 cotiza a $950
+ PASA   Q4 Código 2 cotiza a $1,500
+ PASA   Q5 Descuento: 620 a $360 contra lista $400 (10 %) → $835.20 con IVA
+ PASA   Q6 Precio arriba de lista ($401 contra $400) → rechazado: Precio rechazado: código 620 a $401.00 está arriba de la lista ($400.00).
+ PASA   Q7 Cotizar un artículo inactivo (precio $0) → rechazado: El producto 621 no está activo.
+ PASA   Q8 Guardar sin elegir estado → rechazado: Elige el estado de la cotización: en espera, confirmada o cancelada.
+ PASA   Q9 Modificar una cotización ya confirmada → rechazado: La cotización ya está confirmada y no se modifica.
+ PASA   Q10 Editar una cotización en espera recalcula ($1,200)
+ PASA   Q11 Otro vendedor no ve las cotizaciones del vendedor 1
+ PASA   Q12 Otro vendedor modifica la cotización → rechazado: Sin acceso a este cliente.
+ PASA   Q13 gerente_comercial ve todas las cotizaciones → 5
+===== 07_casos_fase3
+ PASA   R1-1 Desde cotización 2 × 620 a $360: $720 + $115.20 = $835.20 (FACT-0001)
+ PASA   R1-2 Sin cotización toma lista $400: $800 + $128 = $928 (FACT-0002)
+ PASA   R1-3a Vendedor edita el precio de un renglón → rechazado: permission denied for table solicitud_items
+ PASA   R1-3b Segunda solicitud de la misma cotización → rechazado: duplicate key value violates unique constraint "solicitudes_una_por_cotizacion"
+ PASA   R1-3c Editar precio aun como administrador de la base → rechazado: Precio congelado: el precio de un renglón de solicitud no se puede editar.
+ PASA   V0 El vendedor autoriza su propia solicitud → rechazado: Solo director o gerente_comercial autorizan solicitudes.
+ PASA   V1 Factura FACT-0002 por $928, folio interno igual a la solicitud y CONTPAQi en nulo
+ PASA   V2 Surtir una solicitud no autorizada → rechazado: Solo se surte una solicitud autorizada (está pendiente).
+ PASA   V3 Surtir descuenta stock (620: 50 → 48)
+ PASA   V4 Entregar sin foto → rechazado: La foto de entrega es obligatoria.
+ PASA   V5 Entregar con foto que no se subió → rechazado: La foto no se subió: tómala de nuevo.
+ PASA   V6 El vendedor marca entregado → rechazado: Solo el puesto Entrega marca entregado.
+ PASA   V7 El vendedor sube una foto de entrega → rechazado: new row violates row-level security policy for table "objects"
+ PASA   V8 Entregado con foto: aparece en la tabla de productos enviados
+ PASA   RM1 Factura a cliente sin RFC → rechazado: Para factura o financiamiento el cliente necesita RFC válido y dirección fiscal.
+ PASA   RM2 Remisión REM- sin IVA: código 102 a $950
+ PASA   CR1 Autorizar con crédito aún en revisión → rechazado: El crédito de FACT-0004 está en revisión: primero Cobranza o Director lo deciden.
+ PASA   CR2 La cuenta nace con el anticipo aplicado: $34,800 − $8,000 = $26,800, plazo hasta la entrega
+ PASA   P1 Cirugía autorizada: todavía sin factura (llega con la A8)
+ PASA   P2 Surtido 3 piezas de 620 (48 → 45)
+ PASA   P3 Consumo que no cuadra con lo surtido (2 de 3) → rechazado: Código 620: consumido (2) + devuelto bueno (0) + dañado (0) debe sumar lo surtido (3).
+ PASA   P4 Devolución en buen estado reingresa (45 → 46)
+ PASA   R1-4 A8 por consumo real: 2 × $360 (congelado, no lista) = $720 + $115.20 = $835.20
+ PASA   R1-5 Editar el precio de la A8 → rechazado: permission denied for table documento_venta_items
+ PASA   R1-5b Editar el precio de la A8 como administrador → rechazado: Precio congelado: el precio de una factura/remisión (incluida A8) no se puede editar.
+ PASA   P5 Cuenta provisional: sin alertas
+ PASA   P6 Pago a cuenta provisional → rechazado: La cuenta es provisional (cirugía): no recibe pagos hasta la factura A8.
+ PASA   P7 Pieza dañada no reingresa: 50 − 12 surtidas = 38 (la dañada no regresa)
+ PASA   P8 A8 con consumo ($19,140) arriba de lo autorizado ($17,400) → rechazado: El consumo ($19140.00) supera lo autorizado ($17400.00): requiere «Re-utilizar» de Cobranza o Director.
+ PASA   P9 Tras «Re-utilizar», la A8 sale por 11 × $1,500 + IVA = $19,140 y la cuenta deja de ser provisional
+ PASA   K0 Cobranza captura CONTPAQi (solo dirección y gerente_comercial) → rechazado: Solo dirección o gerente_comercial capturan CONTPAQi.
+ PASA   K1 UUID CONTPAQi inválido → rechazado: new row for relation "documentos_venta" violates check constraint "documentos_venta_contpaqi_uuid_check"
+ PASA   K2 El vendedor captura CONTPAQi → rechazado: Solo dirección o gerente_comercial capturan CONTPAQi.
+ PASA   K3 El vendedor ve sus 5 documentos (FACT-0002, REM, FACT-0004 crédito, A8, A8 crédito) → FACT-0002, REM-0001, FACT-0004, FACT-0005, FACT-0006
+ PASA   C1 Reimportar el Excel ($0) conserva el precio de la app del 621 ($12,500) y sigue activo
+===== 08_casos_fase4
+ PASA   R4-1 $10,000.00 → contado, sin crédito
+ PASA   R4-2 $10,000.01 → C (30 días)
+ PASA   R4-3 $50,000.00 → B (60 días)
+ PASA   R4-4 $50,000.50 → A (90 días)
+ PASA   R2-1 Total $30,000 − anticipo $8,000 = financiado $22,000 → solo nivel C (30 días)
+ PASA   R2-2 Total $60,000 − anticipo $15,000 = financiado $45,000 → solo nivel B (60 días)
+ PASA   R2-3 Total $12,000 − anticipo $3,000 = financiado $9,000 → sin crédito (contado)
+ PASA   R2-4 Caso v10: $2,436 con anticipo $436 → financiado $2,000 = contado (confirmado 2026-12-08)
+ PASA   R2-5 El caso v10 de $2,000 financiado no abre cuenta en Cobranza
+ PASA   CN1 «No aceptado» sin nota para el vendedor → rechazado: Escribe una nota para el vendedor (qué falta o por qué).
+ PASA   CN2 Monto menor de $10,000 o menos (sería contado) → rechazado: Monto menor inválido: debe ser menor a $22000.00 y mayor a $10,000.00.
+ PASA   CN3 «Monto menor» igual a lo pedido → rechazado: Monto menor inválido: debe ser menor a $22000.00 y mayor a $10,000.00.
+ PASA   CN4 Cambiar una decisión ya tomada → rechazado: El crédito ya fue decidido.
+ PASA   CN5 Autorizar con crédito no aceptado → rechazado: El crédito no fue aceptado: cancela la solicitud o cámbiala a contado.
+ PASA   CN6 El vendedor ve la nota de «no aceptado» y la marca como vista
+ PASA   CN7 El vendedor edita un crédito directamente → rechazado: permission denied for table creditos
+ PASA   CN8 Otro vendedor marca el aviso ajeno → rechazado: Aviso no encontrado.
+ PASA   CN9 Otro vendedor no ve los créditos ajenos
+ PASA   RE1 gerente_comercial restructura 60 → 90 → rechazado: Solo Cobranza o Director pueden restructurar un plazo.
+ PASA   RE2 Restructura sin motivo → rechazado: El motivo de la restructura es obligatorio.
+ PASA   RE3 Historial 60 → 90 → 30 y la cuenta cambia de sección
+ PASA   RE4 Cambiar el plazo sin restructura → rechazado: permission denied for table cobranza_cuentas
+ PASA   RE5 Las dos restructuras quedan en bitácora
+ PASA   R3-1 Con $69,600 abierto, el crédito nuevo de $20,000 nace marcado «requiere autorización especial»
+ PASA   R3-2 El gerente_comercial da la autorización especial → rechazado: Solo Cobranza o Director pueden dar la autorización especial.
+ PASA   R3-3 Autorizar la solicitud sin la autorización especial → rechazado: El crédito de FACT-0012 está en revisión: primero Cobranza o Director lo deciden.
+ PASA   R3-4 Cobranza acepta sin dar antes la autorización especial → rechazado: Requiere autorización especial (cliente con saldo abierto de $69600.00) antes de aceptarse.
+ PASA   R3-5 Autorización especial sin motivo → rechazado: La autorización especial requiere motivo.
+ PASA   R3-6 Bitácora: quién (Cobranza), cuándo, motivo, saldo abierto $69,600 y monto $20,000
+ PASA   R3-7 Con la autorización especial la solicitud sigue su flujo (autorizada y con cuenta)
+ PASA   H1 $69,600 abierto con $0 pagados NO cuenta como liquidado: recomendación «precaución»
+ PASA   H2 El vendedor consulta el historial de crédito → rechazado: Sin acceso al historial de crédito.
+ PASA   S1 Vencida sin ningún pago: alerta EXTREMA
+ PASA   S2 Abono de $5,000 → saldo $15,000, la EXTREMA deja de existir y la alerta de vencida sigue
+ PASA   S3 Liquidación por monto distinto al saldo → rechazado: La liquidación debe ser por el saldo exacto ($15000.00).
+ PASA   S4 Abono que liquida (debe registrarse como liquidación) → rechazado: Ese monto liquida la cuenta: regístralo como liquidación.
+ PASA   K1 Antes de liquidar: «Clientes que liquidaron» = 0 y el abono suma $5,000 al cobrado
+ PASA   S5 Liquidación por el saldo exacto ($15,000): cuenta liquidada, sin alertas
+ PASA   S6 Pago a cuenta ya liquidada → rechazado: La cuenta ya está liquidada.
+ PASA   K2 Al liquidar: «Clientes que liquidaron» = 1 y cobrado del día $20,000
+ PASA   K3 Periodo personalizado sin movimientos (los 30 días anteriores): todo en 0
+ PASA   K4 Periodo con fecha final antes de la inicial → rechazado: Periodo inválido.
+ PASA   K5 El vendedor consulta los KPI de cobranza → rechazado: Sin acceso a los KPI de cobranza.
+ PASA   K6 El vendedor no ve cuentas de cobranza
+ PASA   MM1 Autorizar sin cubrir la diferencia → rechazado: Crédito aceptado por $22000.00 (menos de lo pedido): primero sube el anticipo o recorta el pedido.
+ PASA   MM2 Otro vendedor cubre la diferencia → rechazado: Solicitud no encontrada.
+ PASA   MM3 Anticipo de $5,000 no alcanza (financiado $25,000 > $22,000) → rechazado: Aún faltan $3000.00: el financiado ($25000.00) pasa del monto aprobado ($22000.00). Sube más el anticipo o recorta más.
+ PASA   MM4 Sin subir anticipo ni recortar → rechazado: Sube el anticipo o recorta el pedido.
+ PASA   MM5 Anticipo sube a $8,000 → financiado $22,000 = monto aprobado, nivel C (30 días)
+ PASA   MM6 Cubrir dos veces → rechazado: La diferencia ya se cubrió.
+ PASA   MM7 La cuenta nace con $30,000 − anticipo $8,000 = $22,000 a 30 días
+ PASA   MM8 Cómo se cubrió la diferencia queda en bitácora
+ PASA   MM9 El «recorte» sube la cantidad → rechazado: Código 2: el recorte solo baja la cantidad (hoy 20).
+ PASA   MM10 Recorte a 12 piezas no alcanza ($20,880 > $20,000) → rechazado: Aún faltan $880.00: el financiado ($20880.00) pasa del monto aprobado ($20000.00). Sube más el anticipo o recorta más.
+ PASA   MM11 Recorte a 11 piezas: 11 × $1,500 + IVA = $19,140 ≤ $20,000, mismo precio congelado
+ PASA   RU1 El gerente_comercial usa «Re-utilizar» → rechazado: Solo Cobranza o Director pueden usar «Re-utilizar».
+ PASA   RU2 «Re-utilizar» cuando el consumo no supera lo autorizado → rechazado: El consumo ($3480.00) no supera lo autorizado ($17400.00): no hace falta «Re-utilizar».
+ PASA   SF1 Consumo 2 × $1,500 + IVA = $3,480 con anticipo de $6,000: la cuenta se cierra sin saldo
+ PASA   SF2 El sobrante de $2,520 queda como saldo a favor del cliente
+ PASA   SF3 El historial del cliente muestra el saldo a favor
+ PASA   SF4 La cuenta cerrada por anticipo cuenta en «Clientes que liquidaron»
+ PASA   SF5 Pago a una cuenta cerrada por anticipo → rechazado: La cuenta ya está liquidada.
+ PASA   SF6 Editar un saldo a favor → rechazado: saldos_favor es un registro histórico: no se modifica ni se borra.
+ PASA   SF7 El vendedor ve el saldo a favor de su cliente
+ PASA   AL1 Plazo de 30 días con 28 transcurridos: «por vencer» (3 días antes)
+ PASA   CQ1 Cobranza captura CONTPAQi → rechazado: Solo dirección o gerente_comercial capturan CONTPAQi.
+ PASA   CQ2 gerente_comercial captura el folio CONTPAQi
+ PASA   SG1 Vendedor lee producto_costos: 0 renglones (RLS)
+ PASA   SG2 Vendedor no ve las fotos del expediente
+ PASA   SG3 Vendedor restructura → rechazado: Solo Cobranza o Director pueden restructurar un plazo.
+ PASA   SG4 Vendedor registra un pago → rechazado: Solo Cobranza o Dirección registran pagos.
+===== 09_casos_ajustes_fase4
+ PASA   SF8 gerente_comercial autoriza el uso del saldo a favor → rechazado: Solo Cobranza o Director autorizan el uso del saldo a favor.
+ PASA   SF9 El vendedor usa el saldo a favor → rechazado: Solo Cobranza o Director autorizan el uso del saldo a favor.
+ PASA   SF10 Sin anotar qué decidió el cliente → rechazado: Anota qué decidió el cliente.
+ PASA   SF11 Más que el saldo a favor disponible ($2,520) → rechazado: El monto debe ser mayor a $0 y no pasar del saldo a favor disponible ($2520.00).
+ PASA   SF12 Aplicar a la cuenta de otro cliente → rechazado: La cuenta debe ser del mismo cliente.
+ PASA   SF13 Aplicar $1,000 a la cuenta de $17,400 deja saldo de $16,400
+ PASA   SF14 Disponible $2,520 − $1,000 aplicado − $520 devuelto = $1,000
+ PASA   SF15 El historial muestra el saldo a favor disponible ($1,000)
+ PASA   SF16 Aplicar saldo a favor no suma a «Cobrado» (sigue $20,000) y se reporta aparte
+ PASA   SF17 Aplicación y devolución quedan en bitácora con la decisión del cliente
+ PASA   SF18 Editar un movimiento de saldo a favor → rechazado: saldo_favor_movimientos es un registro histórico: no se modifica ni se borra.
+ PASA   MM12 Total $30,000 con anticipo $21,000 → financiado $9,000: la cuenta se abre igual, nivel C a 30 días
+ PASA   A8-1 Estimado $52,200 (nivel A, 90 días); consumo real $17,400 → nivel C: la cuenta queda a 30 días
+ PASA   A8-2 Restructurar al mismo plazo que ya tiene → rechazado: El plazo nuevo es igual al actual.
+ PASA   A8-3 Cambiar el plazo de una cuenta definitiva sin restructura → rechazado: El plazo solo cambia con «Restructurar plazo».
+===== 10_casos_fase5
+ PASA   V1 Ventas del día del vendedor 2: remisión $800 + factura $464 = $1,264 en 2 documentos (la cancelada no cuenta)
+ PASA   V2 Ticket promedio $1,264 / 2 = $632
+ PASA   V3 Cotizaciones: 3 hechas, 1 confirmada, 1 cancelada, 1 en espera → conversión 50% (las en espera no cuentan)
+ PASA   V4 1 cliente nuevo y 2 solicitudes vigentes
+ PASA   V5 Top producto: 620, 3 piezas, $1,200 sin IVA
+ PASA   V6 El vendedor 2 pide el rendimiento del vendedor 1: la base le regresa solo el suyo
+ PASA   V7 El vendedor no ve el comparativo por vendedor
+ PASA   V8 El vendedor no obtiene la lista de vendedores
+ PASA   G1 General del día = suma de todos los documentos no cancelados → 308233.20
+ PASA   G2 La suma por vendedor cuadra con el total general
+ PASA   G3 Dirección filtra al vendedor 2: $1,264
+ PASA   G4 Dirección obtiene la lista de vendedores activos
+ PASA   G5 gerente_comercial ve el general: cobrado $20,000 y 2 clientes que liquidaron (el saldo a favor aplicado no es cobro)
+ PASA   P1 Día: 1 punto en la gráfica con las ventas del día
+ PASA   P2 Siete días: 7 puntos (con $0 donde no hubo venta) que suman el total
+ PASA   P3 Personalizado de los 30 días anteriores: sin ventas
+ PASA   P4 Personalizado de un año: la gráfica se agrupa por mes
+ PASA   P5 Fecha final antes de la inicial → rechazado: Periodo inválido.
+ PASA   P6 Periodo de más de 2 años → rechazado: El periodo personalizado es de máximo 2 años.
+ PASA   S1 Almacén consulta Rendimiento → rechazado: Rendimiento es para vendedores, director y gerente_comercial.
+ PASA   S2 Cobranza consulta Rendimiento → rechazado: Rendimiento es para vendedores, director y gerente_comercial.
+ PASA   S3 El rendimiento no trae costos ni utilidades
+===== 11_casos_metas
+ PASA   M1 El director pone una meta → rechazado: Las metas las pone el gerente_comercial.
+ PASA   M2 El vendedor se pone su propia meta → rechazado: Las metas las pone el gerente_comercial.
+ PASA   M3 Meta a alguien que no es vendedor → rechazado: La meta es para un vendedor activo.
+ PASA   M4 Meta de $0 → rechazado: La meta debe ser mayor a $0.
+ PASA   M5 Meta mensual: empieza el día 1 y corregirla reemplaza el monto ($900 → $1,000)
+ PASA   M6 Meta semanal: la base la lleva al lunes de esa semana
+ PASA   M7 Vendedor 2: lleva $464 de su meta mensual de $1,000 y de la semanal de $500
+ PASA   M8 Crecimiento: $464 este mes contra $800 el mes pasado a la misma fecha = −42%
+ PASA   M9 El vendedor pide el avance de otro: la base le regresa solo el suyo
+ PASA   M10 Gráfica: un punto por día del mes, acumulado hasta hoy y vacío después
+ PASA   M11 El vendedor solo ve sus metas (2)
+ PASA   M12 Dirección ve el avance de los 2 vendedores
+ PASA   M13 Almacén consulta metas → rechazado: Metas: para vendedores, director y gerente_comercial.
+===== 12_casos_fase6
+ PASA   EQ1 El vendedor da de alta un equipo → rechazado: new row violates row-level security policy for table "equipos"
+ PASA   EQ2 Cambiar el estado de un equipo a mano → rechazado: permission denied for table equipos
+ PASA   RN0 Renta del 10 al 11 de diciembre con folio REN-
+ PASA   RN1 Otra renta de la misma torre el 11 de diciembre → rechazado: El equipo ya está rentado en esas fechas: elige otras.
+ PASA   RN1b La renta del 12 al 13 sí se acepta (sin traslape) y a crédito con papelería completa
+ PASA   RN3 Renta sin importe → rechazado: Captura el importe de la renta (el director aún no pone la tarifa fija).
+ PASA   RN4 Renta a crédito a cliente sin RFC ni papelería → rechazado: Renta a crédito: papelería incompleta (falta tipo_persona).
+ PASA   RN5 Rentar a un cliente de otro vendedor → rechazado: Sin acceso a este cliente.
+ PASA   RN6 Otro vendedor ve las fechas ocupadas de la torre, pero no las rentas ni los clientes
+ PASA   RS1 Salida sin foto → rechazado: La foto es obligatoria.
+ PASA   RS2 Salida con una foto que no se subió → rechazado: La foto no se subió: tómala de nuevo.
+ PASA   RS3 Salida sin revisar todos los componentes → rechazado: Falta revisar el componente «Cable (prueba)».
+ PASA   RS4 Salida incompleta → rechazado: El equipo no sale incompleto: revisa los componentes.
+ PASA   RS5 Salida completa con foto: la renta queda en curso
+ PASA   RS6 El vendedor registra el regreso → rechazado: Salida y regreso los registra almacén, entrega o director.
+ PASA   RG1 Registrar el regreso SIN foto → rechazado: La foto es obligatoria.
+ PASA   RG2 Regreso con un componente faltante: el equipo queda en revisión
+ PASA   RG3 Llega aviso a gerente_comercial y a director
+ PASA   RG4 Queda en bitácora con lo que faltó
+ PASA   RG5 El gerente_comercial ve su aviso (banner)
+ PASA   RG6 Almacén no ve ese aviso
+ PASA   RG7 Rentar un equipo en revisión → rechazado: El equipo está en_revision y no se puede rentar.
+ PASA   RG8 Almacén libera el equipo → rechazado: Solo dirección libera un equipo en revisión.
+ PASA   RG9 Al liberar el equipo, el aviso queda atendido
+ PASA   RC1 Renta a crédito de $12,000 con anticipo de $2,000: cuenta REN- de $10,000 a 30 días en Cobranza
+ PASA   RC2 Cancelar una renta que ya salió → rechazado: Solo se cancela una renta reservada (está en_curso).
+ PASA   CK1 El vendedor captura puntos de checklist → rechazado: new row violates row-level security policy for table "checklist_puntos"
+ PASA   CK2 Al abrir la app, Almacén ve su checklist de HOY ya generada (2 puntos sin marcar)
+ PASA   CK3 La checklist es del día de hoy y solo una por persona
+ PASA   CK4 Marcar hecho guarda quién y a qué hora
+ PASA   CK5 Marcar directo en la tabla (sin la función) → rechazado: permission denied for table checklist_marcas
+ PASA   CK6 Entrega marca la checklist de Almacén → rechazado: Solo marcas tu checklist de hoy.
+ PASA   CK7 Al cierre, gerente_comercial ve los pendientes: Almacén 1 sin marcar, Entrega 1 «no hecho»
+ PASA   CK8 El vendedor ve los pendientes de todos → rechazado: Solo director y gerente_comercial ven los pendientes de todos.
+ PASA   CK9 Un punto que dirección agrega hoy aparece en la checklist de hoy sin perder las marcas
+===== 13_casos_ajustes_fase6
+ PASA   TA1 Mientras la torre no tenga tarifa, el director tiene la tarea en su checklist
+ PASA   TF1 gerente_comercial pone la tarifa → rechazado: La tarifa fija la pone el director.
+ PASA   TF2 Cambiar la tarifa directo en la tabla → rechazado: permission denied for table equipos
+ PASA   TF3 El vendedor pone la tarifa → rechazado: La tarifa fija la pone el director.
+ PASA   TF4 Renta sin importe y sin tarifa → rechazado: Captura el importe de la renta (el director aún no pone la tarifa fija).
+ PASA   TF5 El director pone la tarifa fija de $10,000 y queda en bitácora
+ PASA   TA2 Con la tarifa puesta, la tarea ya no se genera
+ PASA   RT1 Sin importe: toma la tarifa de $10,000, sin IVA
+ PASA   RT2 Importe distinto a la tarifa SIN motivo → rechazado: El importe es distinto a la tarifa (10000.00): anota el motivo (descuento u otra cotización).
+ PASA   RT3 Importe de $8,500 con motivo (descuento): se acepta y guarda la tarifa de referencia
+ PASA   RT4 El importe distinto a la tarifa queda en bitácora con su motivo
+ PASA   RT5 El cliente pide IVA: $10,000 + $1,600 = $11,600
+ PASA   RT6 Anticipo igual al total con IVA → rechazado: El anticipo debe ser menor al total.
+ PASA   RT7 Renta a crédito con IVA: la cuenta es por el total con IVA ($11,600), saldo $10,000 a 30 días
+ PASA   CP1 Vendedor 1 ve el punto de su puesto y su punto personal
+ PASA   CP2 Vendedor 2 tiene su propia checklist: el punto del puesto sin marcar y sin el personal de Vendedor 1
+ PASA   CP3 Vendedor 2 marca la checklist de Vendedor 1 → rechazado: Solo marcas tu checklist de hoy.
+ PASA   CP4 Vendedor 2 no ve la checklist de Vendedor 1
+ PASA   CP5 Pendientes al cierre por persona: Vendedor 1 ya lo hizo, Vendedor 2 lo tiene sin marcar
+ PASA   CP6 Una sola checklist por persona por día
+ PASA   AU1 Ventas por debajo de lo esperado para su meta: la app le pone «buscar prospectos»
+ PASA   AU2 El punto automático se marca como cualquier otro y no se duplica al volver a abrir
+ PASA   AU3 Vendedor que va arriba de su meta: sin punto de prospectos
+ PASA   AU4 Renta que sale mañana: almacén tiene «Preparar la salida» en su checklist
+ PASA   AU5 Cada puesto recibe solo los puntos automáticos de su trabajo
+ PASA   AU6 La torre sin tarifa sigue dándole la tarea al director
+ PASA   AU7 Llamar directo a la función interna de puntos automáticos → rechazado: permission denied for function _puntos_auto
+===== 14_casos_fase7
+ PASA   TC1 Sin dato oficial: usa 17.34 del Excel, etiquetado como respaldo
+ PASA   TC2 Un usuario de la app escribe el tipo de cambio → rechazado: permission denied for table tipo_cambio
+ PASA   TC3 Con datos oficiales: el más reciente, con su fecha y fuente (y cuántos días tiene)
+ PASA   TC4 El dato de hoy reemplaza al de ayer
+ PASA   TC5 Para una fecha pasada usa el oficial vigente en esa fecha
+ PASA   TC6 Código 102 ($950) en dólares de referencia con 18.30 = 51.91 USD

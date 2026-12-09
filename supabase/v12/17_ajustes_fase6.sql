@@ -329,6 +329,15 @@ begin
      group by d.rol, d.usuario_id, p.nombre, p.usuario order by d.rol, 3;
 end $$;
 
+-- Generación automática cada mañana (6:00 Mazatlán) con pg_cron, si está activo
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.unschedule(jobid) from cron.job where jobname = 'drm-checklists-diarias';
+    perform cron.schedule('drm-checklists-diarias', '0 13 * * *', 'select public.generar_checklists(public.hoy_mx())');
+  end if;
+end $$;
+
 -- ---------------------------------------------------------------------
 -- 6) Permisos
 -- ---------------------------------------------------------------------

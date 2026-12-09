@@ -6,6 +6,7 @@ import { ESTADO_CRED, ESTADO_SOL, FLUJO_TXT, fecha, fechaHora, pesos } from '../
 import { decideCredito, esDireccion } from '../lib/permisos';
 import type { Cliente, Credito, DocumentoVenta, Envio, Solicitud, SolicitudItem } from '../lib/types';
 import Modal from './Modal';
+import CompartirDocumento from './DocumentoFormal';
 
 /** Detalle de una solicitud con las acciones que la base permite a cada puesto. */
 export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerrar: (cambio: boolean) => void }) {
@@ -18,6 +19,7 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
   const [trabajando, setTrabajando] = useState(false);
   const [cant, setCant] = useState<Record<number, { surtir?: number; consumida?: number; buen?: number; danada?: number }>>({});
   const [motivo, setMotivo] = useState('');
+  const [compartir, setCompartir] = useState(false);
 
   const { datos, recargar } = useCarga(async () => {
     const s = await q<Solicitud>(supabase.from('solicitudes').select('*').eq('id', id).single());
@@ -50,9 +52,18 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
   const num = (i: number, k: 'surtir' | 'consumida' | 'buen' | 'danada', def: number) => cant[i]?.[k] ?? def;
   const setNum = (i: number, k: 'surtir' | 'consumida' | 'buen' | 'danada', v: string) => setCant({ ...cant, [i]: { ...cant[i], [k]: Math.max(0, parseInt(v) || 0) } });
 
+  if (compartir) return <CompartirDocumento onCerrar={() => setCompartir(false)} d={{
+    tipo: s.tipo, folio: s.folio, fecha: s.fecha, cliente,
+    lineas: items.map((i) => ({ codigo: i.producto_codigo, descripcion: i.descripcion, cantidad: i.cantidad, precio: Number(i.precio_unitario), importe: Number(i.importe) })),
+    subtotal: Number(s.subtotal), iva: Number(s.iva), total: Number(s.total),
+    extras: [...(s.metodo_pago ? [['Método de pago', s.metodo_pago] as [string, string]] : []), ...(s.forma_pago ? [['Forma de pago', s.forma_pago] as [string, string]] : []),
+      ...(s.uso_cfdi ? [['Uso CFDI', s.uso_cfdi] as [string, string]] : []), ...(s.con_credito ? [['Anticipo', pesos(s.anticipo)] as [string, string]] : [])],
+  }} />;
+
   return (
     <Modal titulo={`${s.folio} · ${FLUJO_TXT[s.flujo]}`} onCerrar={() => onCerrar(cambio)} ancho>
       <div className="fila" style={{ marginBottom: 8 }}>
+        <button className="btn marino chico" onClick={() => setCompartir(true)}>📄 Documento formal · PNG</button>
         <span className={`etiqueta ${s.tipo}`}>{s.tipo === 'factura' ? 'Factura' : 'Remisión'}</span>
         <span className={`etiqueta ${s.estado}`}>{ESTADO_SOL[s.estado]}</span>
         {credito && <span className={`etiqueta ${credito.estado === 'aceptado' ? 'ok' : credito.estado === 'no_aceptado' ? 'cancelada' : 'en_espera'}`}>{ESTADO_CRED[credito.estado]} · nivel {credito.nivel}, {credito.plazo_dias} días</span>}

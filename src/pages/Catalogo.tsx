@@ -272,7 +272,9 @@ function VistaStock({ v, productos, onCerrar }: { v: VistaStockT; productos: Pro
   const [error, setError] = useState(''); const [enviando, setEnviando] = useState(false);
   const por = new Map(productos.map((p) => [p.codigo, p]));
   const filas = v.filas.map((f) => ({ ...f, p: por.get(f.codigo) }));
-  const cambian = filas.filter((f) => f.p && f.p.stock !== f.stock);
+  const cambiaMin = (f: typeof filas[number]) => f.minimo != null && f.p && f.p.stock_minimo !== f.minimo;
+  const cambian = filas.filter((f) => f.p && (f.p.stock !== f.stock || cambiaMin(f)));
+  const conMin = v.filas.some((f) => 'minimo' in f);
   const noExisten = filas.filter((f) => !f.p);
   async function confirmar() {
     setError(''); setEnviando(true);
@@ -281,6 +283,7 @@ function VistaStock({ v, productos, onCerrar }: { v: VistaStockT; productos: Pro
     if (e) { setError(mensajeError(e)); return; }
     const cero = data.en_cero as EnCeroT[];
     onCerrar(`Existencias importadas: ${data.actualizados} actualizadas, ${data.sin_cambio} sin cambio.` +
+      (data.minimos ? ` Stock mínimo puesto en ${data.minimos} producto(s).` : '') +
       (data.no_encontrados.length ? ` Códigos que no están en el catálogo: ${data.no_encontrados.join(', ')}.` : '') +
       (cero.length ? ` ${cero.length} producto(s) quedaron en 0: corrobóralos.` : ''), cero);
   }
@@ -293,16 +296,17 @@ function VistaStock({ v, productos, onCerrar }: { v: VistaStockT; productos: Pro
       {v.avisos.length > 0 && <div className="aviso"><ul style={{ margin: 0, paddingLeft: 18 }}>{v.avisos.slice(0, 15).map((x) => <li key={x}>{x}</li>)}</ul></div>}
       <div className="tabla-caja" style={{ maxHeight: 360, overflowY: 'auto' }}>
         <table className="tabla">
-          <thead><tr><th>Código</th><th>Producto</th><th className="num">Antes</th><th className="num">Ahora</th></tr></thead>
+          <thead><tr><th>Código</th><th>Producto</th><th className="num">Antes</th><th className="num">Ahora</th>{conMin && <><th className="num">Mínimo antes</th><th className="num">Mínimo ahora</th></>}</tr></thead>
           <tbody>
             {[...cambian, ...noExisten].map((f) => (
               <tr key={f.codigo}><td><b>{f.codigo}</b></td><td>{f.p?.nombre ?? <span className="etiqueta cancelada">No está en el catálogo</span>}</td>
-                <td className="num">{f.p?.stock ?? '—'}</td><td className="num"><b>{f.stock}</b></td></tr>
+                <td className="num">{f.p?.stock ?? '—'}</td><td className="num"><b>{f.stock}</b></td>
+                {conMin && <><td className="num">{f.p?.stock_minimo ?? '—'}</td><td className="num">{f.minimo == null ? <span className="muted">igual</span> : <b>{f.minimo}</b>}</td></>}</tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p className="muted">Los productos que no vengan en el Excel conservan su existencia. Al terminar verás los que quedaron en 0 para corroborarlos.</p>
+      <p className="muted">{conMin ? 'La columna MÍNIMO pone el stock mínimo (vacía = se conserva). ' : ''}Los productos que no vengan en el Excel conservan su existencia. Al terminar verás los que quedaron en 0 para corroborarlos.</p>
       <div className="campo"><label htmlFor="is-motivo">Motivo *</label><input id="is-motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} /></div>
       {error && <div className="errores">{error}</div>}
       <div className="fila" style={{ justifyContent: 'flex-end', marginTop: 12 }}>

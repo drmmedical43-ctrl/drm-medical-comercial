@@ -197,3 +197,10 @@ Pruebas: 19_casos_importar_stock (13), e2e/stock.smoke.mjs (8), vitest importarS
 - A la vendedora le aparece en Flujo de trabajo › «Cobranza te pide documentos»: «Ver y subir», sube al expediente y avisa con «✓ Ya los subí».
 - Cobranza lo ve «Por revisar» en su Flujo de trabajo: «✓ Documentos correctos» lo cierra, o vuelve a pedir. Cada pedido queda en bitácora. Pedir documentos no detiene el pedido: Cobranza decide cuándo aceptarlo.
 - Correr `31_documentos_cobranza.sql` después del 30.
+
+## Ajuste: stock mínimo al importar y aviso de pedidos que no alcanzan (script 32)
+- Importar existencias (Catálogo › Importar stock) acepta el encabezado **SKU** de CONTPAQi y una columna opcional **MÍNIMO**: si trae número se pone ese stock mínimo; vacía = el producto conserva el suyo.
+- Regla propuesta del mínimo (`minimo_sugerido`): de 1 a 20 piezas → 35 % redondeado hacia arriba (9 → 4); más de 20 → 25 % hacia arriba, nunca menos de 7 (100 → 25). Existencia 0 y rentas: sin mínimo. Almacén puede cambiar cualquier mínimo en Catálogo.
+- Alerta a almacén (ya existía): cuando lo disponible (existencia − apartado) llega al mínimo → Almacén › Alertas de stock, Catálogo y su checklist. Ahora Almacén también ve «Pedidos que no alcanzan».
+- Vendedora: al capturar una cotización o solicitud, cada renglón avisa «No alcanza» (sin existencia, o lo que hay ya está apartado). En Flujo de trabajo › «Tus pedidos que no alcanzan» y en el detalle de la solicitud. Cobranza y dirección también los ven. No bloquea: es aviso.
+- Correr `32_stock_minimo_faltantes.sql` después del 31.

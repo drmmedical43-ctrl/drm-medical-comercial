@@ -1,14 +1,26 @@
 import type { Renglon } from '../lib/types';
 import { pesos } from '../lib/format';
 import { descuentoPct, r2, totales } from '../lib/calculos';
+import { supabase } from '../lib/supabase';
+import { useCarga } from '../lib/datos';
+import { motivoFalta } from './PedidosSinStock';
+
+type Disp = { codigo: number; stock: number; apartado: number; disponible: number };
 
 /**
  * Lista de insumos con importe y desglose. En cotización se puede bajar el precio (descuento);
  * nunca subirlo arriba de la lista (la base también lo rechaza).
  */
-export default function Renglones({ renglones, onCambio, conIva, permitirDescuento, soloLectura }: {
+export default function Renglones({ renglones, onCambio, conIva, permitirDescuento, soloLectura, verStock }: {
   renglones: Renglon[]; onCambio?: (r: Renglon[]) => void; conIva: boolean; permitirDescuento?: boolean; soloLectura?: boolean;
+  /** Avisa en cada renglón si lo pedido no alcanza (sin existencia o ya apartado para otros pedidos). */
+  verStock?: boolean;
 }) {
+  const { datos: disp } = useCarga(async () => {
+    if (!verStock) return new Map<number, Disp>();
+    const { data } = await supabase.rpc('stock_disponible');
+    return new Map(((Array.isArray(data) ? data : []) as Disp[]).map((d) => [d.codigo, d]));
+  }, [verStock]);
   const t = totales(renglones, conIva);
   const set = (i: number, cambio: Partial<Renglon>) => onCambio?.(renglones.map((r, j) => (j === i ? { ...r, ...cambio } : r)));
 
@@ -32,6 +44,11 @@ export default function Renglones({ renglones, onCambio, conIva, permitirDescuen
                         style={{ width: 70, borderColor: r.cantidad ? undefined : 'var(--error)' }}
                         onChange={(e) => set(i, { cantidad: Math.max(0, parseInt(e.target.value) || 0) })} />
                     )}
+                    {(() => {
+                      const d = disp?.get(r.codigo); const pide = r.cantidad || 1;
+                      if (!d || pide <= d.disponible) return null;
+                      return <div data-testid={`falta-${r.codigo}`} style={{ color: 'var(--error)', fontSize: '.75rem', textAlign: 'left', maxWidth: 220 }}>⚠️ No alcanza: {motivoFalta({ estado: 'pendiente', pedido: pide, ...d })}</div>;
+                    })()}
                   </td>
                   <td className="num">
                     {permitirDescuento && !soloLectura ? (

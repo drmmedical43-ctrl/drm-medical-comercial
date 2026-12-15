@@ -7,6 +7,7 @@ import { ESTADO_CRED, fecha, fechaHora, pesos } from '../lib/format';
 import { nivelCredito, PLAZO } from '../lib/credito';
 import type { Cliente, Cotizacion, Credito, Perfil, Solicitud, SolicitudItem } from '../lib/types';
 import DetalleSolicitud from '../components/DetalleSolicitud';
+import PedidosSinStock, { type FaltaStock } from '../components/PedidosSinStock';
 
 /**
  * «Flujo de trabajo» (vendedora, cobranza, director y gerente): cotizaciones en espera, pedidos de contado por aceptar
@@ -39,7 +40,8 @@ export default function FlujoTrabajo() {
     const hace14 = new Date(Date.now() - 14 * DIA).toISOString();
     let docsQ = supabase.from('solicitudes').select('*').not('docs_pedidos_en', 'is', null).not('estado', 'in', '(cancelada,cerrada)');
     docsQ = esVend ? docsQ.eq('vendedor_id', perfil!.id).is('docs_listos_en', null) : docsQ.is('docs_revisados_en', null);
-    const [creditos, pendientes, vencidas, cots, clientes, perfiles, docsPedidos] = await Promise.all([
+    const sinStockP = supabase.rpc('pedidos_sin_stock').then(({ data }) => (Array.isArray(data) ? data : []) as FaltaStock[]);
+    const [creditos, pendientes, vencidas, cots, clientes, perfiles, docsPedidos, sinStock] = await Promise.all([
       q<Credito[]>(supabase.from('creditos').select('*').order('id', { ascending: false })),
       q<Solicitud[]>(solQ.order('creado_en')),
       esVend ? q<Solicitud[]>(supabase.from('solicitudes').select('*').eq('vendedor_id', perfil!.id).eq('estado', 'cancelada')
@@ -48,6 +50,7 @@ export default function FlujoTrabajo() {
       q<Cliente[]>(supabase.from('clientes').select('*')),
       q<Pick<Perfil, 'id' | 'nombre' | 'usuario'>[]>(supabase.from('perfiles').select('id, nombre, usuario')),
       rol === 'almacen' || rol === 'entrega' ? Promise.resolve([] as Solicitud[]) : q<Solicitud[]>(docsQ.order('docs_pedidos_en')),
+      sinStockP,
     ]);
     const conCredito = new Set(creditos.map((c) => c.solicitud_id));
     const avisos = esVend ? creditos.filter(visibleEnFlujo) : [];
@@ -56,7 +59,7 @@ export default function FlujoTrabajo() {
       contado: pendientes.filter((s) => !conCredito.has(s.id)),
       porAutorizar: pendientes.filter((s) => { const cr = creditos.find((c) => c.solicitud_id === s.id); return cr && (cr.estado === 'aceptado' || (cr.estado === 'aceptado_monto_menor' && cr.ajuste_en)); }),
       enRevision: creditos.filter((c) => c.estado === 'en_revision'),
-      vencidas, cots, clientes, perfiles, docsPedidos,
+      vencidas, cots, clientes, perfiles, docsPedidos, sinStock,
       avisos: avisos.map((cr) => ({ cr, s: solsAviso.find((s) => s.id === cr.solicitud_id), cliente: clientes.find((c) => c.id === cr.cliente_id) }))
         .filter((x) => x.s) as { cr: Credito; s: Solicitud; cliente?: Cliente }[],
     };
@@ -65,7 +68,7 @@ export default function FlujoTrabajo() {
   if (!datos) return <div className="cargando">Cargando…</div>;
   const cli = (id: number) => datos.clientes.find((c) => c.id === id);
   const quien = (id: string | null) => { const p = datos.perfiles.find((x) => x.id === id); return p ? (p.nombre || p.usuario) : '—'; };
-  const nada = !datos.contado.length && !datos.vencidas.length && !datos.cots.length && !datos.avisos.length && !(dir || acepta ? datos.enRevision.length : 0) && !(dir ? datos.porAutorizar.length : 0) && !datos.docsPedidos.length;
+  const nada = !datos.contado.length && !datos.vencidas.length && !datos.cots.length && !datos.avisos.length && !(dir || acepta ? datos.enRevision.length : 0) && !(dir ? datos.porAutorizar.length : 0) && !datos.docsPedidos.length && !datos.sinStock.length;
 
   return (
     <div>
@@ -74,6 +77,15 @@ export default function FlujoTrabajo() {
         : rol === 'cobranza' ? 'Pedidos de contado por aceptar al recibir el pago y créditos por revisar.'
         : 'Todo lo pendiente de confirmar: cotizaciones, pedidos de contado, créditos y financiados por autorizar.'}</p>
       {nada && <div className="tarjeta muted">Nada pendiente. 🎉</div>}
+
+      {datos.sinStock.length > 0 && (
+        <section data-testid="flujo-sin-stock">
+          <h2>{esVend ? 'Tus pedidos que no alcanzan' : 'Pedidos que no alcanzan por stock'}</h2>
+          <p className="muted">{esVend ? 'No hay existencia suficiente o lo que hay ya está apartado para otros pedidos. Avísale al cliente (entrega parcial, esperar o cambiar de producto) y coordina con almacén.'
+            : 'No hay existencia suficiente o lo que hay ya está apartado. Almacén ya tiene la alerta de stock.'}</p>
+          <PedidosSinStock filas={datos.sinStock} cliente={(id) => cli(id)?.nombre ?? '—'} vendedora={esVend ? undefined : (id) => quien(id) ?? '—'} onVer={setVer} />
+        </section>
+      )}
 
       {datos.docsPedidos.length > 0 && (
         <section data-testid="flujo-documentos">

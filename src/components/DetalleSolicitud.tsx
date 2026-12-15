@@ -8,6 +8,7 @@ import type { Cliente, Credito, DocumentoVenta, Envio, Solicitud, SolicitudItem 
 import Modal from './Modal';
 import CompartirDocumento from './DocumentoFormal';
 import Expediente from './Expediente';
+import { motivoFalta, type FaltaStock } from './PedidosSinStock';
 
 /** Detalle de una solicitud con las acciones que la base permite a cada puesto. */
 export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerrar: (cambio: boolean) => void }) {
@@ -25,19 +26,22 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
 
   const { datos, recargar } = useCarga(async () => {
     const s = await q<Solicitud>(supabase.from('solicitudes').select('*').eq('id', id).single());
-    const [items, cliente, credito, docs, envio, perfiles] = await Promise.all([
+    const [items, cliente, credito, docs, envio, perfiles, faltas] = await Promise.all([
       q<SolicitudItem[]>(supabase.from('solicitud_items').select('*').eq('solicitud_id', id).order('id')),
       q<Cliente>(supabase.from('clientes').select('*').eq('id', s.cliente_id).single()),
       q<Credito | null>(supabase.from('creditos').select('*').eq('solicitud_id', id).maybeSingle()),
       q<DocumentoVenta[]>(supabase.from('documentos_venta').select('*').eq('solicitud_id', id)),
       q<Envio | null>(supabase.from('envios').select('*').eq('solicitud_id', id).maybeSingle()),
       q<{ id: string; nombre: string; usuario: string }[]>(supabase.from('perfiles').select('id, nombre, usuario')),
+      s.estado === 'pendiente' || s.estado === 'autorizada'
+        ? supabase.rpc('pedidos_sin_stock').then(({ data }) => ((Array.isArray(data) ? data : []) as FaltaStock[]).filter((f) => f.solicitud_id === id))
+        : Promise.resolve([] as FaltaStock[]),
     ]);
-    return { s, items, cliente, credito, docs, envio, perfiles };
+    return { s, items, cliente, credito, docs, envio, perfiles, faltas };
   }, [id]);
 
   if (!datos) return <Modal titulo="Solicitud" onCerrar={() => onCerrar(cambio)}><div className="cargando">Cargando…</div></Modal>;
-  const { s, items, cliente, credito, docs, envio, perfiles } = datos;
+  const { s, items, cliente, credito, docs, envio, perfiles, faltas } = datos;
   const quien = (uid: string | null | undefined) => { const p = perfiles.find((x) => x.id === uid); return p ? (p.nombre || p.usuario) : null; };
   const rastro: [string, string | null, string | null | undefined][] = [
     ['Vendió', quien(s.vendedor_id), s.fecha], ['Autorizó', quien(s.autorizada_por), s.autorizada_en],
@@ -100,6 +104,12 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
         {s.nota_vendedor && <span data-testid="nota-vendedor">📝 Nota de la vendedora: <b>{s.nota_vendedor}</b></span>}
         {s.estado === 'cancelada' && s.cancelada_motivo && <span>Cancelada: <b>{s.cancelada_motivo}</b></span>}
       </div>
+      {faltas.length > 0 && (
+        <div className="errores" data-testid="falta-stock">
+          <b>⚠️ No alcanza el stock:</b>
+          {faltas.map((f) => <div key={f.codigo}><b>{f.codigo}</b> {f.nombre}: {motivoFalta(f)}</div>)}
+        </div>
+      )}
       <div className="rejilla-2">
         <div><div className="muted">Cliente</div><b>{cliente.nombre}</b><div className="muted">{cliente.rfc ?? 'Sin RFC'} · {cliente.telefono}</div><div className="muted">{cliente.direccion}</div></div>
         <div><div className="muted">Pago</div>{s.metodo_pago ?? '—'} · {s.forma_pago ?? '—'}{s.uso_cfdi && <div className="muted">CFDI: {s.uso_cfdi}</div>}

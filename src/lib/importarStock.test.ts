@@ -15,6 +15,11 @@ describe('leerStock', () => {
     expect(r.avisos.some((a) => /620 viene repetido/.test(a))).toBe(true);
     expect(r.errores).toHaveLength(2);
   });
+  it('lee SKU de CONTPAQi y la columna MÍNIMO (vacía = conserva)', () => {
+    const r = leerStock([{ nombre: 'H', filas: [['SKU', 'Descripcion', 'Existencia', 'MÍNIMO'], [711, 'Aguja', 9, 4], [504, 'Drenaje', 0, null], [7, 'x', 2, -1]] }]);
+    expect(r.filas).toEqual([{ codigo: 711, stock: 9, minimo: 4 }, { codigo: 504, stock: 0, minimo: null }]);
+    expect(r.errores[0]).toMatch(/mínimo/);
+  });
   it('avisa si no hay encabezados', () => {
     expect(leerStock([{ nombre: 'H', filas: [['a', 'b'], [1, 2]] }]).errores[0]).toMatch(/No encontré encabezados/);
   });

@@ -158,7 +158,7 @@ function EditorCotizacion({ id, onSalir }: { id: number | null; onSalir: () => v
           <h3 style={{ margin: 0 }}>Insumos</h3>
           <label className="fila" style={{ gap: 6 }}><input type="checkbox" checked={conIva} disabled={!editable} onChange={(e) => setConIva(e.target.checked)} /> Con IVA 16 % (factura)</label>
         </div>
-        <Renglones renglones={renglones} onCambio={setRenglones} conIva={conIva} permitirDescuento={editable} soloLectura={!editable} />
+        <Renglones renglones={renglones} onCambio={setRenglones} conIva={conIva} permitirDescuento={editable} soloLectura={!editable} verStock={editable} />
         {editable && <p className="muted" style={{ marginBottom: 0 }}>El descuento solo existe en la cotización: baja el precio del renglón, nunca arriba de la lista. Al confirmarla, la solicitud heredará estos precios congelados.</p>}
       </div>
 

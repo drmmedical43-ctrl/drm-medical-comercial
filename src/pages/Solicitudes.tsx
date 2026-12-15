@@ -212,7 +212,7 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
           </div>
         )}
         <h3>Insumos {cot ? '(precio heredado de la cotización y congelado)' : '(precio de lista, se congela al guardar)'}</h3>
-        <Renglones renglones={renglones} onCambio={cot ? undefined : setRenglones} conIva={conIva} soloLectura={!!cot} />
+        <Renglones renglones={renglones} onCambio={cot ? undefined : setRenglones} conIva={conIva} soloLectura={!!cot} verStock />
         {flujo === 'cirugia_programada' && <p className="muted">Cantidades = estimado. Se factura solo lo consumido (A8) al precio congelado.</p>}
       </div>
 

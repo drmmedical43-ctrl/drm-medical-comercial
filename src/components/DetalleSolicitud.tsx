@@ -7,6 +7,7 @@ import { decideCredito, esDireccion } from '../lib/permisos';
 import type { Cliente, Credito, DocumentoVenta, Envio, Solicitud, SolicitudItem } from '../lib/types';
 import Modal from './Modal';
 import CompartirDocumento from './DocumentoFormal';
+import Expediente from './Expediente';
 
 /** Detalle de una solicitud con las acciones que la base permite a cada puesto. */
 export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerrar: (cambio: boolean) => void }) {
@@ -20,6 +21,7 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
   const [cant, setCant] = useState<Record<number, { surtir?: number; consumida?: number; buen?: number; danada?: number }>>({});
   const [motivo, setMotivo] = useState('');
   const [compartir, setCompartir] = useState(false);
+  const [notaDocs, setNotaDocs] = useState('');
 
   const { datos, recargar } = useCarga(async () => {
     const s = await q<Solicitud>(supabase.from('solicitudes').select('*').eq('id', id).single());
@@ -42,6 +44,12 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
     ['Sacó de almacén', quien(envio?.enviado_por), envio?.enviado_en], ['Entregó', quien(envio?.entregado_por), envio?.entregado_en],
   ];
   const cirugia = s.flujo === 'cirugia_programada';
+  const revisaDocs = rol === 'cobranza' || dir;
+  const esVendedora = s.vendedor_id === perfil?.id;
+  const docsPendientes = !!s.docs_pedidos_en && !s.docs_listos_en;
+  const docsPorRevisar = !!s.docs_pedidos_en && !s.docs_revisados_en;
+  const abierta = s.estado !== 'cancelada' && s.estado !== 'cerrada';
+  const verPapeleria = (s.tipo === 'factura' || s.con_credito) && (revisaDocs || (esVendedora && !!s.docs_pedidos_en));
 
   async function accion(nombre: string, args: Record<string, unknown>, ok: string) {
     setError(''); setMsg(''); setTrabajando(true);
@@ -131,6 +139,36 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
         <div className="total"><span>Total{cirugia ? ' estimado' : ''}</span><span>{pesos(s.total)}</span></div>
       </div>
 
+      {verPapeleria && (
+        <div className="tarjeta" style={{ marginTop: 12 }} data-testid="papeleria-solicitud">
+          <b>Papelería del cliente</b>
+          {s.docs_pedidos_en && (
+            <div className={`aviso ${docsPorRevisar ? '' : 'ok'}`} data-testid="docs-pedidos" style={{ marginTop: 6 }}>
+              📄 Cobranza pidió documentos ({quien(s.docs_pedidos_por) ?? 'Cobranza'} · {fechaHora(s.docs_pedidos_en)}): <b>{s.docs_pedidos_nota}</b>
+              {s.docs_listos_en && <div>✓ La vendedora avisó que ya los subió · {fechaHora(s.docs_listos_en)}</div>}
+              {s.docs_revisados_en && <div>✓ Cobranza los dio por buenos · {fechaHora(s.docs_revisados_en)}</div>}
+            </div>
+          )}
+          <Expediente cliente={cliente} />
+          {revisaDocs && abierta && (
+            <div className="fila" style={{ marginTop: 8 }}>
+              <input className="caja" style={{ flex: 1, minWidth: 220 }} placeholder="Qué falta o qué no se lee (p. ej. «La INE no se lee, falta comprobante»)" aria-label="Documentos que se piden"
+                value={notaDocs} onChange={(e) => setNotaDocs(e.target.value)} />
+              <button className="btn sec" disabled={trabajando || !notaDocs.trim()} onClick={async () => {
+                await accion('pedir_documentos', { p_id: s.id, p_nota: notaDocs }, 'Listo: a la vendedora le aparece en su Flujo de trabajo para subir los documentos.');
+                setNotaDocs('');
+              }}>📄 Pedir documentos a la vendedora</button>
+              {docsPorRevisar && <button className="btn" disabled={trabajando} onClick={() => accion('documentos_revisados', { p_id: s.id }, 'Documentos revisados: ya no aparece como pendiente.')}>✓ Documentos correctos</button>}
+            </div>
+          )}
+          {esVendedora && docsPendientes && abierta && (
+            <div className="fila" style={{ marginTop: 8 }}>
+              <span className="muted">Sube arriba los documentos que pidió Cobranza y luego avisa:</span>
+              <button className="btn" disabled={trabajando} onClick={() => accion('documentos_listos', { p_id: s.id }, 'Avisado: Cobranza ya puede revisar los documentos.')}>✓ Ya los subí</button>
+            </div>
+          )}
+        </div>
+      )}
       {docs.length > 0 && <Documentos docs={docs} puedeCapturar={dir} onCambio={() => { setCambio(true); recargar(); }} />}
       {envio && (
         <div className="tarjeta celeste" style={{ marginTop: 12 }}>

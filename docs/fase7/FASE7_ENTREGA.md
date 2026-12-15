@@ -190,3 +190,10 @@ Pruebas: 19_casos_importar_stock (13), e2e/stock.smoke.mjs (8), vitest importarS
 - Solicitud: la remisión es solo de contado (no hereda «parciales» de la factura, sin pago a 15 días). Si un cliente sin RFC pide factura, sus datos fiscales se capturan ahí mismo.
 - Documento formal: solo PDF (se quitaron los botones de imagen). «Enviar por correo» adjunta el PDF: volver a publicar `enviar-cotizacion`.
 - Correr `30_importar_cartera_clientes.sql` después del 29.
+
+## Ajuste: factura con papelería incompleta, Cobranza pide documentos (script 31)
+- La factura de un cliente nuevo ya **no se detiene** si faltan documentos (ninguno, 1 o 2): se envía a Cobranza como siempre. RFC y dirección fiscal siguen siendo obligatorios para factura.
+- Cobranza (o dirección) abre la solicitud (Flujo de trabajo › «Ver solicitud», o desde la revisión de crédito en Cobranza) y ve «Papelería del cliente» con sus archivos. Si algo falta o no se lee: escribe la nota y «📄 Pedir documentos a la vendedora».
+- A la vendedora le aparece en Flujo de trabajo › «Cobranza te pide documentos»: «Ver y subir», sube al expediente y avisa con «✓ Ya los subí».
+- Cobranza lo ve «Por revisar» en su Flujo de trabajo: «✓ Documentos correctos» lo cierra, o vuelve a pedir. Cada pedido queda en bitácora. Pedir documentos no detiene el pedido: Cobranza decide cuándo aceptarlo.
+- Correr `31_documentos_cobranza.sql` después del 30.

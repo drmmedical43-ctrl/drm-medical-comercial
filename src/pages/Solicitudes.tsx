@@ -207,7 +207,7 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
         {faltaFiscal && cliente && <DatosFiscales cliente={cliente} onGuardado={(c) => setDatos({ ...datos, clientes: datos.clientes.map((x) => (x.id === c.id ? c : x)) })} />}
         {pideP && cliente && (
           <div data-testid="papeleria-factura">
-            <div className="aviso">Cliente nuevo: para factura sube su papelería según el tipo de persona (física: INE de los dos lados, constancia fiscal y comprobante de domicilio; moral: además el acta constitutiva). Si ya la tiene en su expediente, no se vuelve a pedir.</div>
+            <div className="aviso">Cliente nuevo: sube aquí su papelería según el tipo de persona (física: INE de los dos lados, constancia fiscal y comprobante de domicilio; moral: además el acta constitutiva). Si falta alguno, la factura se envía igual: Cobranza la revisa y, si algo falta o no se lee, te lo pide en tu Flujo de trabajo.</div>
             <Expediente cliente={cliente} />
           </div>
         )}

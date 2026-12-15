@@ -5,15 +5,17 @@
 set role authenticated; select pruebas.como('vendedor1') \g /dev/null
 insert into public.clientes (nombre, tipo_persona, telefono, direccion, rfc, direccion_fiscal) values
   ('Clínica Nueva PM', 'PM', '6692000001', 'Av. Nueva 1, Mazatlán', 'CNP800101AB1', 'Av. Nueva 1, Mazatlán');
-select pruebas.rechazo($$select public.crear_solicitud('factura', 'venta_directa', pruebas.cn('Clínica Nueva PM'), null, '[{"codigo":620,"cantidad":1}]', 'PUE', 'G03', '03 Transferencia', false, false, 0)$$,
-  'PP1 Cliente nuevo persona moral: la factura pide INE, constancia, comprobante y acta');
+select pruebas.ok((public.crear_solicitud('factura', 'venta_directa', pruebas.cn('Clínica Nueva PM'), null, '[{"codigo":620,"cantidad":1}]', 'PUE', 'G03', '03 Transferencia', false, false, 0)).folio like 'FACT%',
+  'PP1 Cliente nuevo sin papelería: la factura igual se envía a Cobranza (script 31)');
+select pruebas.ok(public.papeleria_faltante_solicitud(pruebas.ult()) = 'INE (frente), INE (reverso), constancia de situación fiscal, comprobante de domicilio, acta constitutiva',
+  'PP1b Cobranza ve qué papelería falta (persona moral: INE, constancia, comprobante y acta)');
 select pruebas.ok((public.crear_solicitud('remision', 'venta_directa', pruebas.cn('Clínica Nueva PM'), null, '[{"codigo":620,"cantidad":1}]', null, null, '01 Efectivo', false, false, 0)).folio like 'REM%',
   'PP2 La remisión de contado no pide papelería');
 reset role;
 insert into public.cliente_documentos (cliente_id, tipo, storage_path) select pruebas.cn('Clínica Nueva PM'), t::public.tipo_documento, pruebas.cn('Clínica Nueva PM') || '/' || t || '.jpg'
   from unnest(array['ine_frente','ine_reverso','constancia_fiscal','comprobante_domicilio']) t;
 set role authenticated; select pruebas.como('vendedor1') \g /dev/null
-select pruebas.rechazo($$select public.crear_solicitud('factura', 'venta_directa', pruebas.cn('Clínica Nueva PM'), null, '[{"codigo":620,"cantidad":1}]', 'PUE', 'G03', '03 Transferencia', false, false, 0)$$,
+select pruebas.ok(public.papeleria_faltante_solicitud(pruebas.ult()) = 'acta constitutiva',
   'PP3 Persona moral sin acta constitutiva: sigue faltando');
 reset role;
 insert into public.cliente_documentos (cliente_id, tipo, storage_path) values (pruebas.cn('Clínica Nueva PM'), 'acta_constitutiva', pruebas.cn('Clínica Nueva PM') || '/acta.jpg');

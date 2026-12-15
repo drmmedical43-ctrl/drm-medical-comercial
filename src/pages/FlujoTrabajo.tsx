@@ -37,7 +37,9 @@ export default function FlujoTrabajo() {
     let cotQ = supabase.from('cotizaciones').select('*').eq('estado', 'en_espera');
     if (esVend) { solQ = solQ.eq('vendedor_id', perfil!.id); cotQ = cotQ.eq('vendedor_id', perfil!.id); }
     const hace14 = new Date(Date.now() - 14 * DIA).toISOString();
-    const [creditos, pendientes, vencidas, cots, clientes, perfiles] = await Promise.all([
+    let docsQ = supabase.from('solicitudes').select('*').not('docs_pedidos_en', 'is', null).not('estado', 'in', '(cancelada,cerrada)');
+    docsQ = esVend ? docsQ.eq('vendedor_id', perfil!.id).is('docs_listos_en', null) : docsQ.is('docs_revisados_en', null);
+    const [creditos, pendientes, vencidas, cots, clientes, perfiles, docsPedidos] = await Promise.all([
       q<Credito[]>(supabase.from('creditos').select('*').order('id', { ascending: false })),
       q<Solicitud[]>(solQ.order('creado_en')),
       esVend ? q<Solicitud[]>(supabase.from('solicitudes').select('*').eq('vendedor_id', perfil!.id).eq('estado', 'cancelada')
@@ -45,6 +47,7 @@ export default function FlujoTrabajo() {
       rol !== 'cobranza' ? q<Cotizacion[]>(cotQ.order('fecha')) : Promise.resolve([] as Cotizacion[]),
       q<Cliente[]>(supabase.from('clientes').select('*')),
       q<Pick<Perfil, 'id' | 'nombre' | 'usuario'>[]>(supabase.from('perfiles').select('id, nombre, usuario')),
+      rol === 'almacen' || rol === 'entrega' ? Promise.resolve([] as Solicitud[]) : q<Solicitud[]>(docsQ.order('docs_pedidos_en')),
     ]);
     const conCredito = new Set(creditos.map((c) => c.solicitud_id));
     const avisos = esVend ? creditos.filter(visibleEnFlujo) : [];
@@ -53,7 +56,7 @@ export default function FlujoTrabajo() {
       contado: pendientes.filter((s) => !conCredito.has(s.id)),
       porAutorizar: pendientes.filter((s) => { const cr = creditos.find((c) => c.solicitud_id === s.id); return cr && (cr.estado === 'aceptado' || (cr.estado === 'aceptado_monto_menor' && cr.ajuste_en)); }),
       enRevision: creditos.filter((c) => c.estado === 'en_revision'),
-      vencidas, cots, clientes, perfiles,
+      vencidas, cots, clientes, perfiles, docsPedidos,
       avisos: avisos.map((cr) => ({ cr, s: solsAviso.find((s) => s.id === cr.solicitud_id), cliente: clientes.find((c) => c.id === cr.cliente_id) }))
         .filter((x) => x.s) as { cr: Credito; s: Solicitud; cliente?: Cliente }[],
     };
@@ -62,7 +65,7 @@ export default function FlujoTrabajo() {
   if (!datos) return <div className="cargando">Cargando…</div>;
   const cli = (id: number) => datos.clientes.find((c) => c.id === id);
   const quien = (id: string | null) => { const p = datos.perfiles.find((x) => x.id === id); return p ? (p.nombre || p.usuario) : '—'; };
-  const nada = !datos.contado.length && !datos.vencidas.length && !datos.cots.length && !datos.avisos.length && !(dir || acepta ? datos.enRevision.length : 0) && !(dir ? datos.porAutorizar.length : 0);
+  const nada = !datos.contado.length && !datos.vencidas.length && !datos.cots.length && !datos.avisos.length && !(dir || acepta ? datos.enRevision.length : 0) && !(dir ? datos.porAutorizar.length : 0) && !datos.docsPedidos.length;
 
   return (
     <div>
@@ -71,6 +74,28 @@ export default function FlujoTrabajo() {
         : rol === 'cobranza' ? 'Pedidos de contado por aceptar al recibir el pago y créditos por revisar.'
         : 'Todo lo pendiente de confirmar: cotizaciones, pedidos de contado, créditos y financiados por autorizar.'}</p>
       {nada && <div className="tarjeta muted">Nada pendiente. 🎉</div>}
+
+      {datos.docsPedidos.length > 0 && (
+        <section data-testid="flujo-documentos">
+          <h2>{esVend ? 'Cobranza te pide documentos' : 'Documentos pedidos a la vendedora'}</h2>
+          <p className="muted">{esVend ? 'Abre la solicitud, sube al expediente lo que falta o no se lee y avisa con «Ya los subí».'
+            : 'Cuando la vendedora avisa que ya los subió, revísalos: «Documentos correctos» o vuelve a pedir.'}</p>
+          {datos.docsPedidos.map((s) => {
+            const listos = !!s.docs_listos_en;
+            return (
+              <div key={s.id} className="tarjeta fila entre" style={{ borderLeft: `4px solid ${listos ? 'var(--azul-3)' : 'var(--alerta)'}` }}>
+                <div><b>{s.folio}</b> · {cli(s.cliente_id)?.nombre ?? '—'}{!esVend && ` · ${quien(s.vendedor_id)}`}
+                  <div className="aviso" style={{ marginTop: 4, padding: '4px 8px' }}>📄 {s.docs_pedidos_nota}</div>
+                  <div className="muted">Pedido {fechaHora(s.docs_pedidos_en!)}{listos ? ` · la vendedora los subió ${fechaHora(s.docs_listos_en!)}` : ''}</div></div>
+                <div className="fila">
+                  {!esVend && <span className={`etiqueta ${listos ? 'ok' : 'por_vencer'}`}>{listos ? 'Por revisar' : 'Esperando a la vendedora'}</span>}
+                  <button className="btn chico" onClick={() => setVer(s.id)}>{esVend ? 'Ver y subir' : 'Ver papelería'}</button>
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      )}
 
       {datos.contado.length > 0 && (
         <section data-testid="flujo-contado">
@@ -162,7 +187,9 @@ function PedidoContado({ s, cliente, vendedora, acepta, onVer, onCambio }: { s: 
         <div><b>{s.folio}</b> · {cliente?.nombre ?? '—'}{cliente?.prospecto && <span className="etiqueta en_espera" style={{ marginLeft: 6 }}>Prospecto</span>}
           <div className="muted">{s.tipo === 'factura' ? 'Factura' : 'Remisión'} de contado · {pesos(s.total)}{vendedora ? ` · ${vendedora}` : ''} · {s.forma_pago ?? ''}</div>
           {s.pago_15_dias && <div className="aviso" style={{ marginTop: 4, padding: '4px 8px' }}>🗓 Pide pago a 15 días (sin financiamiento)</div>}
-          {s.nota_vendedor && <div className="aviso" style={{ marginTop: 4, padding: '4px 8px' }}>📝 {s.nota_vendedor}</div>}</div>
+          {s.nota_vendedor && <div className="aviso" style={{ marginTop: 4, padding: '4px 8px' }}>📝 {s.nota_vendedor}</div>}
+          {vendedora && s.tipo === 'factura' && cliente?.prospecto && !s.docs_pedidos_en && <div className="muted" style={{ marginTop: 4 }}>📄 Cliente nuevo: revisa su papelería en «Ver solicitud»</div>}
+          {s.docs_pedidos_en && !s.docs_revisados_en && <div className="muted" style={{ marginTop: 4 }}>{s.docs_listos_en ? '📄 La vendedora ya subió los documentos pedidos' : '📄 Documentos pedidos a la vendedora'}</div>}</div>
         <span className={`etiqueta ${dias <= 2 ? 'por_vencer' : 'en_espera'}`}>{dias === 0 ? 'Vence hoy' : `Vence en ${dias} día${dias === 1 ? '' : 's'}`} · {fecha(venceEn(s.creado_en).toISOString())}</span>
       </div>
       <div className="fila" style={{ marginTop: 8 }}>

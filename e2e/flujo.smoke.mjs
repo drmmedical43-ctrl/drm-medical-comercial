@@ -28,7 +28,11 @@ const cotizaciones = [{ id: 5, folio: 'COT-0005', cliente_id: 1, vendedor_id: U.
 // Filtros PostgREST básicos: eq., like., gte., in.
 function filtra(filas, params) {
   return filas.filter((f) => [...params.entries()].every(([k, v]) => {
-    if (['select', 'order', 'limit', 'offset'].includes(k) || !(k in f)) return true;
+    if (['select', 'order', 'limit', 'offset'].includes(k)) return true;
+    if (v === 'is.null') return f[k] == null;
+    if (v === 'not.is.null') return f[k] != null;
+    if (v.startsWith('not.in.')) return !v.slice(7).replace(/[()]/g, '').split(',').includes(String(f[k]));
+    if (!(k in f)) return true;
     const [op, ...r] = v.split('.'); const val = r.join('.');
     if (op === 'eq') return String(f[k]) === val;
     if (op === 'like') return new RegExp('^' + val.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*') + '$').test(f[k] ?? '');

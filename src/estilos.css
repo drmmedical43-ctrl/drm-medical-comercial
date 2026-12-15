@@ -91,6 +91,7 @@ button, input, select, textarea { font: inherit; }
 .errores { background: #fdecea; color: var(--error); border-radius: 8px; padding: 10px 12px; margin: 8px 0; font-size: .9rem; }
 .errores ul { margin: 0; padding-left: 18px; }
 .aviso { background: #fff6e0; color: #7a4a00; border-radius: 8px; padding: 10px 12px; margin: 8px 0; font-size: .9rem; }
+.aviso.ok { background: #e7f6ec; color: #165b33; }
 .exito { background: #e6f5ec; color: var(--ok); border-radius: 8px; padding: 10px 12px; margin: 8px 0; font-size: .9rem; }
 .tabla-caja { overflow-x: auto; }
 table.tabla { width: 100%; border-collapse: collapse; font-size: .92rem; }

@@ -101,7 +101,8 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
   await page.getByRole('button', { name: '← Volver' }).click().catch(() => {});
   await page.goto(BASE + '/solicitudes'); await page.getByRole('button', { name: '+ Solicitud sin cotización' }).click();
   await page.getByPlaceholder('Buscar cliente (nombre, RFC o teléfono)…').fill('Mostrador'); await page.getByText('Mostrador contado').first().click();
-  ok(await page.getByRole('button', { name: 'Factura (IVA 16 %)' }).isDisabled(), 'Cliente sin RFC: factura deshabilitada, solo remisión de contado');
+  await page.getByRole('button', { name: 'Factura (IVA 16 %)' }).click();
+  ok(await page.getByTestId('datos-fiscales').count() === 1, 'Cliente sin RFC: para factura pide ahí sus datos fiscales (remisión de contado no)');
   await page.goto(BASE + '/envios'); await page.getByText('FACT-0002').waitFor();
   ok(await page.getByText('📷 Marcar entregado').count() === 0, 'Vendedor: no puede marcar entregado');
   await page.close();

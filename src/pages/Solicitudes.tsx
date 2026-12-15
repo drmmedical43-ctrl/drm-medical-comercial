@@ -6,8 +6,8 @@ import { cargarClientes, cargarProductos, q, useCarga } from '../lib/datos';
 import { ESTADO_SOL, FLUJO_TXT, fecha, pesos } from '../lib/format';
 import { totales } from '../lib/calculos';
 import { nivelCredito, PLAZO } from '../lib/credito';
-import { puedeFacturar } from '../lib/rfc';
-import type { Cliente, Cotizacion, CotizacionItem, Producto, Renglon, Solicitud } from '../lib/types';
+import { puedeFacturar, validaCliente } from '../lib/rfc';
+import type { Cliente, Cotizacion, CotizacionItem, Producto, Renglon, Solicitud, TipoPersona } from '../lib/types';
 import SelectorProductos from '../components/SelectorProductos';
 import Renglones from '../components/Renglones';
 import ClientePicker from '../components/ClientePicker';
@@ -128,8 +128,10 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
   const ant = conAnticipo ? Number(anticipo) || 0 : 0;
   const financiado = credito ? Math.round((t.total - ant) * 100) / 100 : 0;
   const nivel = nivelCredito(financiado);
-  useEffect(() => { if (cliente && !puedeFacturar(cliente)) { setTipo('remision'); setFlujo('venta_directa'); setCredito(false); } }, [cliente]);
-  useEffect(() => { if (tipo === 'remision') { setCredito(false); setFlujo('venta_directa'); } }, [tipo]);
+  useEffect(() => { if (cliente && !puedeFacturar(cliente)) { setTipo('remision'); setFlujo('venta_directa'); setCredito(false); } }, [cliente?.id]);
+  // Remisión = solo contado: no hereda método de pago (p. ej. «parciales»), ni crédito, ni pago a 15 días.
+  useEffect(() => { if (tipo === 'remision') { setCredito(false); setFlujo('venta_directa'); setPago15(false); setPago((p) => ({ ...p, metodo: '' })); } }, [tipo]);
+  const faltaFiscal = tipo === 'factura' && !!cliente && !puedeFacturar(cliente);
   useEffect(() => { if (!credito) { setConAnticipo(false); setAnticipo(''); } else setPago15(false); }, [credito]);
   const pideP = tipo === 'factura' && !!cliente?.prospecto;
 
@@ -149,12 +151,13 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
     if (sinCant) return setError(`Pon la cantidad del código ${sinCant.codigo}.`);
     if (flujo === 'cirugia_programada' && !proc.fecha) return setError('Captura la fecha del procedimiento.');
     if (conAnticipo && ant <= 0) return setError('Captura el monto del anticipo.');
+    if (faltaFiscal) return setError('Para factura, guarda primero el RFC y la dirección fiscal del cliente.');
     setGuardando(true);
     const { data, error: e } = await supabase.rpc('crear_solicitud', {
       p_tipo: tipo, p_flujo: flujo, p_cliente_id: clienteId, p_cotizacion_id: cot?.id ?? null,
       // Solo código, cantidad y liga a la cotización: el precio lo pone y congela la base (R1).
       p_items: renglones.map((r) => ({ codigo: r.codigo, cantidad: r.cantidad, cotizacion_item_id: r.cotizacion_item_id ?? null })),
-      p_metodo_pago: pago.metodo || null, p_uso_cfdi: tipo === 'factura' ? pago.uso || null : null, p_forma_pago: pago.forma || null,
+      p_metodo_pago: tipo === 'factura' ? pago.metodo || null : 'Contado', p_uso_cfdi: tipo === 'factura' ? pago.uso || null : null, p_forma_pago: pago.forma || null,
       p_con_credito: credito, p_con_anticipo: conAnticipo, p_anticipo: ant,
       p_fecha_procedimiento: flujo === 'cirugia_programada' ? proc.fecha : null, p_notas_procedimiento: proc.notas || null,
     });
@@ -190,7 +193,7 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
       <div className="tarjeta">
         <div className="fila" style={{ marginBottom: 10 }}>
           <div className="segmentos">
-            <button className={tipo === 'factura' ? 'activo' : ''} disabled={!!cliente && !puedeFacturar(cliente)} onClick={() => setTipo('factura')}>Factura (IVA 16 %)</button>
+            <button className={tipo === 'factura' ? 'activo' : ''} onClick={() => setTipo('factura')}>Factura (IVA 16 %)</button>
             <button className={tipo === 'remision' ? 'activo' : ''} onClick={() => setTipo('remision')}>Remisión (sin IVA)</button>
           </div>
           {tipo === 'factura' && (
@@ -200,7 +203,8 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
             </div>
           )}
         </div>
-        {cliente && !puedeFacturar(cliente) && <div className="aviso">Cliente sin RFC ni dirección fiscal: solo remisión de contado.</div>}
+        {cliente && !puedeFacturar(cliente) && tipo === 'remision' && <div className="aviso">Cliente sin RFC: remisión de contado. Si pide factura, elige «Factura» y captura sus datos fiscales.</div>}
+        {faltaFiscal && cliente && <DatosFiscales cliente={cliente} onGuardado={(c) => setDatos({ ...datos, clientes: datos.clientes.map((x) => (x.id === c.id ? c : x)) })} />}
         {pideP && cliente && (
           <div data-testid="papeleria-factura">
             <div className="aviso">Cliente nuevo: para factura sube su papelería según el tipo de persona (física: INE de los dos lados, constancia fiscal y comprobante de domicilio; moral: además el acta constitutiva). Si ya la tiene en su expediente, no se vuelve a pedir.</div>
@@ -222,8 +226,9 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
       <div className="tarjeta">
         <h3>Pago</h3>
         <div className="rejilla-2">
-          <div className="campo"><label>Método de pago</label><input list="metodos" value={pago.metodo} onChange={(e) => setPago({ ...pago, metodo: e.target.value })} />
+          {tipo === 'factura' ? <div className="campo"><label>Método de pago</label><input list="metodos" value={pago.metodo} onChange={(e) => setPago({ ...pago, metodo: e.target.value })} />
             <datalist id="metodos"><option value="PUE Pago en una sola exhibición" /><option value="PPD Pago en parcialidades o diferido" /></datalist></div>
+            : <div className="campo"><label>Método de pago</label><div data-testid="remision-contado" style={{ padding: '8px 0' }}><b>Contado</b> <span className="muted">(la remisión es solo de contado)</span></div></div>}
           <div className="campo"><label>Forma de pago</label><input list="formas" value={pago.forma} onChange={(e) => setPago({ ...pago, forma: e.target.value })} />
             <datalist id="formas"><option value="01 Efectivo" /><option value="03 Transferencia" /><option value="04 Tarjeta de crédito" /><option value="28 Tarjeta de débito" /><option value="99 Por definir" /></datalist></div>
           {tipo === 'factura' && <div className="campo"><label>Uso CFDI</label><input value={pago.uso} onChange={(e) => setPago({ ...pago, uso: e.target.value })} /></div>}
@@ -240,7 +245,7 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
             {resumen && <div className={nivel === 'contado' ? 'aviso' : 'exito'} style={{ marginTop: 8 }}>{resumen}</div>}
           </div>
         )}
-        {!credito && (
+        {!credito && tipo === 'factura' && (
           <label className="fila" style={{ gap: 6, marginTop: 10 }}><input type="checkbox" checked={pago15} onChange={(e) => setPago15(e.target.checked)} /> Pago a 15 días (sin financiamiento): Cobranza lo autoriza y le da seguimiento</label>
         )}
       </div>
@@ -254,6 +259,38 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
         <span className="muted">{FLUJO_TXT[flujo]} · Total{flujo === 'cirugia_programada' ? ' estimado' : ''} <b>{pesos(t.total)}</b></span>
         <button className="btn" onClick={guardar} disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar solicitud'}</button>
       </div>
+    </div>
+  );
+}
+
+/** Datos fiscales que faltan para facturar (el prospecto se dio de alta sin ellos). */
+function DatosFiscales({ cliente, onGuardado }: { cliente: Cliente; onGuardado: (c: Cliente) => void }) {
+  const [f, setF] = useState({ tipo_persona: cliente.tipo_persona ?? '', rfc: cliente.rfc ?? '', direccion_fiscal: cliente.direccion_fiscal ?? '' });
+  const [error, setError] = useState(''); const [guardando, setGuardando] = useState(false);
+  async function guardar() {
+    const errs = validaCliente({ nombre: cliente.nombre, telefono: cliente.telefono, direccion: cliente.direccion, correo: cliente.correo ?? '', ...f, tipo_persona: f.tipo_persona as TipoPersona | '' });
+    if (!f.rfc.trim()) errs.unshift('Captura el RFC.');
+    if (f.direccion_fiscal.trim().length < 5) errs.push('Captura la dirección fiscal.');
+    if (errs.length) { setError(errs.join(' ')); return; }
+    setGuardando(true);
+    const { data, error: e } = await supabase.from('clientes').update({ tipo_persona: f.tipo_persona || null, rfc: f.rfc.trim().toUpperCase(), direccion_fiscal: f.direccion_fiscal.trim() })
+      .eq('id', cliente.id).select().single();
+    setGuardando(false);
+    if (e) { setError(mensajeError(e)); return; }
+    onGuardado(data as Cliente);
+  }
+  return (
+    <div className="tarjeta celeste" data-testid="datos-fiscales">
+      <b>Para facturar a {cliente.nombre} faltan sus datos fiscales</b>
+      <div className="rejilla-2" style={{ marginTop: 8 }}>
+        <div className="campo"><label htmlFor="df-tp">Tipo de persona</label>
+          <select id="df-tp" value={f.tipo_persona} onChange={(e) => setF({ ...f, tipo_persona: e.target.value })}>
+            <option value="">Sin definir</option><option value="PF">Persona física (PF)</option><option value="PM">Persona moral (PM)</option></select></div>
+        <div className="campo"><label htmlFor="df-rfc">RFC *</label><input id="df-rfc" maxLength={13} value={f.rfc} onChange={(e) => setF({ ...f, rfc: e.target.value.toUpperCase() })} /></div>
+        <div className="campo" style={{ gridColumn: '1 / -1' }}><label htmlFor="df-dir">Dirección fiscal *</label><input id="df-dir" value={f.direccion_fiscal} onChange={(e) => setF({ ...f, direccion_fiscal: e.target.value })} /></div>
+      </div>
+      {error && <div className="errores">{error}</div>}
+      <div className="fila" style={{ justifyContent: 'flex-end' }}><button className="btn" disabled={guardando} onClick={guardar}>{guardando ? 'Guardando…' : 'Guardar datos fiscales'}</button></div>
     </div>
   );
 }

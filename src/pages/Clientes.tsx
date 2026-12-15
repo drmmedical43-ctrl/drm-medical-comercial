@@ -8,6 +8,8 @@ import type { Cliente, Perfil } from '../lib/types';
 import Modal from '../components/Modal';
 import ClienteForm from '../components/ClienteForm';
 import Expediente from '../components/Expediente';
+import ImportarExcel from '../components/ImportarExcel';
+import { COLUMNAS_CLIENTES } from '../lib/importarTablas';
 
 export default function Clientes() {
   const { perfil } = useAuth();
@@ -42,7 +44,17 @@ export default function Clientes() {
 
   return (
     <div>
-      <div className="fila entre"><h1>Clientes</h1>{puedeEditar && <button className="btn" onClick={() => setEditar('nuevo')}>+ Nuevo cliente</button>}</div>
+      <div className="fila entre"><h1>Clientes</h1>{puedeEditar && (
+        <div className="fila">
+          <ImportarExcel boton="📥 Importar clientes (Excel)" titulo="Importar clientes que ya tenías" queEs="clientes" columnas={COLUMNAS_CLIENTES}
+            rpc="importar_clientes" plantilla="/plantillas/plantilla_clientes.xlsx" onListo={recargar}
+            explicacion={<>Para pasar tu cartera de clientes a la app: entran como <b>clientes en base de datos</b> (no prospectos){dir ? '' : ' y a tu nombre'}. Obligatorias: <b>Nombre y Celular</b>; también <b>Dirección</b> de entrega. Opcionales: Correo, Tipo de persona (PF/PM), RFC, Dirección fiscal{dir ? ', Vendedor' : ''}. Los que ya existan (mismo RFC, o mismo nombre y celular) no se duplican.</>}
+            vista={[{ titulo: 'Nombre', valor: (f) => String(f.nombre ?? '') }, { titulo: 'Celular', valor: (f) => String(f.celular ?? '') },
+              { titulo: 'Dirección', valor: (f) => String(f.direccion ?? '') }, { titulo: 'RFC', valor: (f) => String(f.rfc ?? '') },
+              ...(dir ? [{ titulo: 'Vendedor', valor: (f: Record<string, unknown>) => String(f.vendedor ?? '') }] : [])]} />
+          <button className="btn" onClick={() => setEditar('nuevo')}>+ Nuevo cliente</button>
+        </div>
+      )}</div>
       {msg && <div className="exito">{msg}</div>}
       {dir && <ClientesDeBajas clientes={datos.clientes} perfiles={datos.perfiles} onListo={(m) => { setMsg(m); recargar(); }} />}
       {veProspectos && (

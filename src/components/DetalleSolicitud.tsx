@@ -77,7 +77,7 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
   return (
     <Modal titulo={`${s.folio} · ${FLUJO_TXT[s.flujo]}`} onCerrar={() => onCerrar(cambio)} ancho>
       <div className="fila" style={{ marginBottom: 8 }}>
-        <button className="btn marino chico" onClick={() => setCompartir(true)}>📄 Documento formal · PNG</button>
+        <button className="btn marino chico" onClick={() => setCompartir(true)}>📄 Documento formal · PDF</button>
         <span className={`etiqueta ${s.tipo}`}>{s.tipo === 'factura' ? 'Factura' : 'Remisión'}</span>
         <span className={`etiqueta ${s.estado}`}>{ESTADO_SOL[s.estado]}</span>
         {credito && <span className={`etiqueta ${credito.estado === 'aceptado' ? 'ok' : credito.estado === 'no_aceptado' ? 'cancelada' : 'en_espera'}`}>{ESTADO_CRED[credito.estado]} · nivel {credito.nivel}, {credito.plazo_dias} días</span>}

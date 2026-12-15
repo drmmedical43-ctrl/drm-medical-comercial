@@ -62,6 +62,7 @@ async function abrir(page, folio) {
     'Manda a la función: correo, folio, nombre del cliente y total');
   ok(b && b.productos.length === 1 && b.productos[0].descripcion === 'Aguja de Veres' && b.productos[0].cantidad === 2 && b.productos[0].precio === 360,
     'Manda productos, cantidades y precios');
+  ok(b && typeof b.pdf_base64 === 'string' && b.pdf_base64.startsWith('JVBER') && b.pdf_base64.length > 20000, 'Manda el PDF de la cotización para adjuntarlo');
   ok(!JSON.stringify(b).toLowerCase().includes('re_') && !JSON.stringify(b).includes('GMAIL'), 'La contraseña de Gmail no viaja desde la app');
   await page.getByTestId('enviar-correo').getByText('✓ Enviado').waitFor();
   ok(true, 'El historial muestra el envío con éxito');

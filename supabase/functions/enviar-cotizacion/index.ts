@@ -4,7 +4,7 @@
 //   GMAIL_USUARIO        la cuenta de Gmail que envía.
 //   GMAIL_APP_PASSWORD   «contraseña de aplicación» de esa cuenta (16 letras; requiere verificación en 2 pasos).
 //   CORREO_NOMBRE        opcional, el nombre que ve el cliente (por omisión «DRM Medical»).
-// Recibe: cotizacion_id, correo, folio, cliente, productos [{descripcion, cantidad, precio}], total.
+// Recibe: cotizacion_id, correo, folio, cliente, productos [{descripcion, cantidad, precio}], total y pdf_base64 (el PDF que dibuja la app; va adjunto).
 // Revisa la sesión, que quien envía pueda ver la cotización y que los datos coincidan con la base;
 // después envía y deja en bitácora quién, a qué correo, fecha y hora, y si Gmail respondió éxito o error.
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -41,6 +41,8 @@ Deno.serve(async (req) => {
     const registra = (exito: boolean, detalle: string, datos: Record<string, unknown> = {}) =>
       admin.rpc('registrar_envio_cotizacion', { p_usuario: usuario, p_id: id, p_correo: correo, p_exito: exito, p_detalle: detalle, p_datos: { proveedor: 'gmail', ...datos } });
 
+    // PDF del documento formal que dibuja la app (opcional; máximo ~6 MB).
+    const pdf = typeof cuerpo?.pdf_base64 === 'string' && cuerpo.pdf_base64.startsWith('JVBER') && cuerpo.pdf_base64.length < 8_000_000 ? cuerpo.pdf_base64 : null;
     const falla = revisarCoincidencia({ ...cuerpo, correo }, cot);
     if (falla) { await registra(false, falla); return responde({ error: falla }, 400); }
 
@@ -56,8 +58,9 @@ Deno.serve(async (req) => {
       const info = await t.sendMail({
         from: `"${(Deno.env.get('CORREO_NOMBRE') ?? 'DRM Medical').replace(/"/g, '')}" <${gmailUsuario}>`,
         to: correo, subject: asunto(cot), html: htmlCotizacion(cot), text: textoCotizacion(cot),
+        attachments: pdf ? [{ filename: `${cot.folio}.pdf`, content: pdf, encoding: 'base64', contentType: 'application/pdf' }] : [],
       });
-      await registra(true, `Gmail ${info.messageId ?? ''}`.trim());
+      await registra(true, `Gmail ${info.messageId ?? ''}${pdf ? ' · con PDF' : ' · sin PDF'}`.trim());
       return responde({ ok: true, id: info.messageId ?? null, correo });
     } catch (e) {
       const m = (e as Error).message;

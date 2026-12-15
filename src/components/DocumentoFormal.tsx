@@ -1,6 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { toBlob, toJpeg } from 'html-to-image';
-import { jpegAPdf } from '../lib/pdf';
+import { nodoAPdf } from '../lib/pdf';
 import type { Cliente } from '../lib/types';
 import { fecha, pesos } from '../lib/format';
 import { cargarTipoCambio, dolares, enDolares, type TipoCambio } from '../lib/tipoCambio';
@@ -21,7 +20,7 @@ const TITULO: Record<DatosDoc['tipo'], { banda: string; clase: string; nombre: s
   remision: { banda: 'SOL. REMISIÓN', clase: 'ambar', nombre: 'Solicitud de remisión' },
 };
 
-/** Documento formal con la identidad de DRM (banda celeste #00b0f0), listo para compartir como PNG. */
+/** Documento formal con la identidad de DRM (banda celeste #00b0f0), listo para compartir en PDF. */
 export function DocumentoFormal({ d, tc }: { d: DatosDoc; tc: TipoCambio | null }) {
   const t = TITULO[d.tipo];
   const factura = d.tipo !== 'remision';
@@ -66,38 +65,22 @@ export function DocumentoFormal({ d, tc }: { d: DatosDoc; tc: TipoCambio | null 
   );
 }
 
-/** Vista previa + compartir como PNG, por WhatsApp y por correo. */
+/** Vista previa + compartir o descargar en PDF, por WhatsApp y por correo. */
 export default function CompartirDocumento({ d, onCerrar }: { d: DatosDoc; onCerrar: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [tc, setTc] = useState<TipoCambio | null>(null);
   const [msg, setMsg] = useState(''); const [error, setError] = useState('');
   const [trabajando, setTrabajando] = useState(false);
   useEffect(() => { cargarTipoCambio().then(setTc).catch(() => setTc(null)); }, []);
-  const nombre = `${d.folio}.png`;
   const t = TITULO[d.tipo];
   const texto = `Hola, ${d.cliente.nombre}. Le compartimos su ${t.nombre.toLowerCase()} ${d.folio} de DRM Medical por ${pesos(d.total)}.`;
 
-  async function png() {
-    const nodo = ref.current?.querySelector('.doc-formal') as HTMLElement | null;
-    if (!nodo) throw new Error('Documento no listo.');
-    const op = { pixelRatio: 2, backgroundColor: '#ffffff', cacheBust: true };
-    let b = await toBlob(nodo, op).catch(() => null);
-    if (!b) b = await toBlob(nodo, { ...op, skipFonts: true });   // si las fuentes externas no se pueden incrustar
-    if (!b) throw new Error('No se pudo generar el PNG.');
-    return b;
-  }
   async function pdf() {
     const nodo = ref.current?.querySelector('.doc-formal') as HTMLElement | null;
     if (!nodo) throw new Error('Documento no listo.');
-    const op = { pixelRatio: 2, backgroundColor: '#ffffff', cacheBust: true, quality: 0.92 };
-    let url = await toJpeg(nodo, op).catch(() => '');
-    if (!url) url = await toJpeg(nodo, { ...op, skipFonts: true });
-    const bin = atob(url.split(',')[1]); const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const img = new Image(); img.src = url; await img.decode();
-    return jpegAPdf(bytes, img.naturalWidth, img.naturalHeight);
+    return nodoAPdf(nodo);
   }
-  async function hacer(fn: (b: Blob) => Promise<void> | void, gen: () => Promise<Blob> = png) {
+  async function hacer(fn: (b: Blob) => Promise<void> | void, gen: () => Promise<Blob> = pdf) {
     setError(''); setMsg(''); setTrabajando(true);
     try { await fn(await gen()); } catch (e) { setError((e as Error).message); }
     setTrabajando(false);
@@ -115,11 +98,6 @@ export default function CompartirDocumento({ d, onCerrar }: { d: DatosDoc; onCer
           setMsg(r === 'compartido' ? 'Listo para compartir.' : `Se descargó ${nombrePdf}: adjúntalo en el correo o en WhatsApp.`);
         }, pdf)}>📤 Compartir PDF</button>
         <button className="btn sec" disabled={trabajando} onClick={() => hacer((b) => { descargar(b, nombrePdf); setMsg(`Se descargó ${nombrePdf}.`); }, pdf)}>⬇ Descargar PDF</button>
-        <button className="btn sec" disabled={trabajando} onClick={() => hacer(async (b) => {
-          const r = await compartirArchivo(b, nombre, `${t.nombre} ${d.folio}`, texto);
-          setMsg(r === 'compartido' ? 'Listo para compartir.' : `Se descargó ${nombre}: adjúntalo en WhatsApp o en el correo.`);
-        })}>📤 Compartir PNG</button>
-        <button className="btn sec" disabled={trabajando} onClick={() => hacer((b) => { descargar(b, nombre); setMsg(`Se descargó ${nombre}.`); })}>⬇ Descargar PNG</button>
         <a className="btn verde" href={enlaceWhatsApp(d.cliente.telefono, texto)} target="_blank" rel="noopener">WhatsApp</a>
         <a className={`btn marino ${d.cliente.correo ? '' : 'deshabilitado'}`} aria-disabled={!d.cliente.correo}
           href={d.cliente.correo ? enlaceCorreo(d.cliente.correo, `${t.nombre} ${d.folio} · DRM Medical`, `${texto}\n\nAdjuntamos el documento en PDF.\n\nDRM Medical`) : undefined}

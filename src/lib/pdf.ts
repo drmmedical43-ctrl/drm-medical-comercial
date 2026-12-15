@@ -1,3 +1,23 @@
+import { toJpeg } from 'html-to-image';
+
+/** Dibuja un nodo (el documento formal) y lo convierte en PDF de una página. */
+export async function nodoAPdf(nodo: HTMLElement): Promise<Blob> {
+  const op = { pixelRatio: 2, backgroundColor: '#ffffff', cacheBust: true, quality: 0.92 };
+  let url = await toJpeg(nodo, op).catch(() => '');
+  if (!url) url = await toJpeg(nodo, { ...op, skipFonts: true });   // si las fuentes externas no se pueden incrustar
+  const bin = atob(url.split(',')[1]); const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const img = new Image(); img.src = url; await img.decode();
+  return jpegAPdf(bytes, img.naturalWidth, img.naturalHeight);
+}
+
+/** Blob a base64 (sin el prefijo data:). */
+export async function aBase64(b: Blob): Promise<string> {
+  const bytes = new Uint8Array(await b.arrayBuffer()); let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
 /**
  * PDF de una sola página con una imagen JPEG (el documento formal ya dibujado), sin librerías externas.
  * La página mide carta de ancho (612 pt) con margen de 24 pt y el alto que necesite el documento.

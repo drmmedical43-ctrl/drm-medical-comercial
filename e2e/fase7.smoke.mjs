@@ -1,4 +1,4 @@
-// Pantallas de la Fase 7 (documento formal PNG, WhatsApp, correo y tipo de cambio) en Chrome real con Supabase simulado.
+// Pantallas de la Fase 7 (documento formal PDF, WhatsApp, correo y tipo de cambio) en Chrome real con Supabase simulado.
 // Uso: PW=<ruta playwright> node e2e/fase7.smoke.mjs <url> <carpeta-capturas>
 const { chromium } = await import(process.env.PW ?? 'playwright');
 import { readFileSync } from 'node:fs';
@@ -73,10 +73,10 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
   ok(await doc.locator('.df-banda').evaluate((n) => getComputedStyle(n).backgroundColor) === 'rgb(0, 176, 240)', 'Banda celeste #00b0f0');
   ok(funciones === 0, 'Con el dato oficial de hoy no vuelve a pedir la actualización');
   await page.screenshot({ path: `${OUT}/30_vendedor_cotizacion_formal.png`, fullPage: true });
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '⬇ Descargar PNG' }).click()]);
-  const ruta = `${OUT}/31_COT-0007.png`; await dl.saveAs(ruta);
-  const png = readFileSync(ruta);
-  ok(dl.suggestedFilename() === 'COT-0007.png' && png.subarray(1, 4).toString() === 'PNG' && png.readUInt32BE(16) >= 1500, 'Descarga COT-0007.png (PNG real, al doble de resolución)');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '⬇ Descargar PDF' }).click()]);
+  const ruta = `${OUT}/31_COT-0007.pdf`; await dl.saveAs(ruta);
+  const pdfb = readFileSync(ruta);
+  ok(dl.suggestedFilename() === 'COT-0007.pdf' && pdfb.subarray(0, 5).toString() === '%PDF-' && await page.getByRole('button', { name: /PNG/ }).count() === 0, 'Descarga COT-0007.pdf (ya no hay botones de imagen)');
   const wa = await page.getByRole('link', { name: 'WhatsApp' }).getAttribute('href');
   ok(wa === 'https://wa.me/526671234567?text=' + encodeURIComponent('Hola, Hospital Ángeles Culiacán. Le compartimos su cotización COT-0007 de DRM Medical por $835.20.'), 'WhatsApp abre el chat del cliente (52 + 10 dígitos) con el mensaje');
   const mail = await page.getByRole('link', { name: 'Correo' }).getAttribute('href');
@@ -97,10 +97,10 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
   await page.getByRole('cell', { name: 'COT-0007' }).click();
   await page.getByRole('button', { name: /Documento formal/ }).click();
   await page.getByTestId('doc-formal').getByText('Tipo de cambio 18.2345').waitFor();
-  await page.getByRole('button', { name: '📤 Compartir PNG' }).click();
+  await page.getByRole('button', { name: '📤 Compartir PDF' }).click();
   await page.getByText('Listo para compartir.').waitFor();
   const c = await page.evaluate(() => window.__compartido);
-  ok(c?.n === 1 && c.nombre === 'COT-0007.png' && c.tipo === 'image/png' && c.tam > 10000 && c.texto.includes('$835.20'), 'Celular: «Compartir PNG» manda la imagen a la hoja de compartir (WhatsApp, correo…)');
+  ok(c?.n === 1 && c.nombre === 'COT-0007.pdf' && c.tipo === 'application/pdf' && c.tam > 10000 && c.texto.includes('$835.20'), 'Celular: «Compartir PDF» manda el PDF a la hoja de compartir (WhatsApp, correo…)');
   await page.screenshot({ path: `${OUT}/32_vendedor_compartir_celular.png`, fullPage: true });
   await page.close();
 }

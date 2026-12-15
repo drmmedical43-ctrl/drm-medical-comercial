@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase, mensajeError, errorFuncion } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
@@ -9,7 +9,9 @@ import type { Cliente, Cotizacion, CotizacionItem, EstadoCot, Producto, Renglon 
 import SelectorProductos from '../components/SelectorProductos';
 import Renglones from '../components/Renglones';
 import ClientePicker from '../components/ClientePicker';
-import CompartirDocumento from '../components/DocumentoFormal';
+import CompartirDocumento, { DocumentoFormal, type DatosDoc } from '../components/DocumentoFormal';
+import { aBase64, nodoAPdf } from '../lib/pdf';
+import { cargarTipoCambio } from '../lib/tipoCambio';
 import { r2 } from '../lib/calculos';
 
 export default function Cotizaciones() {
@@ -90,6 +92,13 @@ function EditorCotizacion({ id, onSalir }: { id: number | null; onSalir: () => v
   const t = totales(renglones, conIva);
 
   if (cargando || !datos) return <div className="cargando">Cargando…</div>;
+  const cliDoc = guardada ? datos.clientes.find((c) => c.id === guardada.cliente_id) : undefined;
+  const doc: DatosDoc | null = guardada && cliDoc ? {
+    tipo: 'cotizacion', folio: guardada.folio, fecha: guardada.fecha, cliente: cliDoc,
+    vendedor: guardada.vendedor_id === perfil?.id ? (perfil?.nombre || null) : null,
+    lineas: renglones.map((r) => ({ codigo: r.codigo, descripcion: r.descripcion, cantidad: r.cantidad, precio: r.precio_aplicado, importe: r2(r.precio_aplicado * r.cantidad) })),
+    subtotal: Number(guardada.subtotal), iva: Number(guardada.iva), total: Number(guardada.total),
+  } : null;
 
   async function guardar() {
     setError(''); setMsg('');
@@ -128,22 +137,13 @@ function EditorCotizacion({ id, onSalir }: { id: number | null; onSalir: () => v
       {guardada && guardada.estado !== 'cancelada' && (
         <div className="tarjeta fila entre">
           <span className="muted">Documento formal de la cotización para el cliente.</span>
-          <button className="btn marino" onClick={() => setCompartir(true)}>📄 Documento formal · PNG, WhatsApp y correo</button>
+          <button className="btn marino" onClick={() => setCompartir(true)}>📄 Documento formal · PDF y WhatsApp</button>
         </div>
       )}
-      {guardada && guardada.estado !== 'cancelada' && (() => {
-        const cli = datos.clientes.find((c) => c.id === guardada.cliente_id);
-        return cli?.correo?.trim() ? <EnviarPorCorreo cot={guardada} correo={cli.correo.trim()} cliente={cli.nombre} renglones={renglones} /> : null;
-      })()}
-      {compartir && guardada && (() => {
-        const cli = datos.clientes.find((c) => c.id === guardada.cliente_id);
-        return cli ? <CompartirDocumento onCerrar={() => setCompartir(false)} d={{
-          tipo: 'cotizacion', folio: guardada.folio, fecha: guardada.fecha, cliente: cli,
-          vendedor: guardada.vendedor_id === perfil?.id ? (perfil?.nombre || null) : null,
-          lineas: renglones.map((r) => ({ codigo: r.codigo, descripcion: r.descripcion, cantidad: r.cantidad, precio: r.precio_aplicado, importe: r2(r.precio_aplicado * r.cantidad) })),
-          subtotal: Number(guardada.subtotal), iva: Number(guardada.iva), total: Number(guardada.total),
-        }} /> : null;
-      })()}
+      {guardada && guardada.estado !== 'cancelada' && doc?.cliente.correo?.trim() && (
+        <EnviarPorCorreo cot={guardada} correo={doc.cliente.correo.trim()} cliente={doc.cliente.nombre} renglones={renglones} doc={doc} />
+      )}
+      {compartir && doc && <CompartirDocumento onCerrar={() => setCompartir(false)} d={doc} />}
 
       {guardada && perfil?.rol === 'director' && <EliminarCotizacion cot={guardada} onListo={onSalir} />}
 
@@ -191,7 +191,11 @@ function EditorCotizacion({ id, onSalir }: { id: number | null; onSalir: () => v
 interface Envio { fecha: string; enviado_por: string; correo: string; resultado: 'exito' | 'error'; detalle: string | null }
 
 /** Envía la cotización al correo del cliente (Edge Function «enviar-cotizacion» con Gmail) y muestra los envíos. */
-function EnviarPorCorreo({ cot, correo, cliente, renglones }: { cot: Cotizacion; correo: string; cliente: string; renglones: Renglon[] }) {
+function EnviarPorCorreo({ cot, correo, cliente, renglones, doc }: { cot: Cotizacion; correo: string; cliente: string; renglones: Renglon[]; doc: DatosDoc }) {
+  const oculto = useRef<HTMLDivElement>(null);
+  const [dibujar, setDibujar] = useState(false);
+  const [tc, setTc] = useState<Awaited<ReturnType<typeof cargarTipoCambio>> | null>(null);
+  useEffect(() => { cargarTipoCambio().then(setTc).catch(() => setTc(null)); }, []);
   const [enviando, setEnviando] = useState(false);
   const [msg, setMsg] = useState(''); const [error, setError] = useState('');
   const [envios, setEnvios] = useState<Envio[]>([]);
@@ -200,7 +204,16 @@ function EnviarPorCorreo({ cot, correo, cliente, renglones }: { cot: Cotizacion;
 
   async function enviar() {
     setMsg(''); setError(''); setEnviando(true);
+    let pdf: string | null = null;
+    setDibujar(true);
+    await new Promise((r) => setTimeout(r, 80));   // el documento se dibuja fuera de pantalla solo para el PDF
+    try {
+      const nodo = oculto.current?.querySelector('.doc-formal') as HTMLElement | null;
+      if (nodo) pdf = await aBase64(await nodoAPdf(nodo));
+    } catch { pdf = null; }   // si no se pudo dibujar, el correo sale sin adjunto (con la tabla en el cuerpo)
+    setDibujar(false);
     const { data, error: ef } = await supabase.functions.invoke('enviar-cotizacion', { body: {
+      pdf_base64: pdf,
       cotizacion_id: cot.id, correo, folio: cot.folio, cliente,
       productos: renglones.map((r) => ({ descripcion: r.descripcion, cantidad: r.cantidad, precio: r.precio_aplicado })),
       total: Number(cot.total),
@@ -213,8 +226,9 @@ function EnviarPorCorreo({ cot, correo, cliente, renglones }: { cot: Cotizacion;
 
   return (
     <div className="tarjeta" data-testid="enviar-correo">
+      {dibujar && <div ref={oculto} aria-hidden style={{ position: 'fixed', left: -10000, top: 0, width: 800 }}><DocumentoFormal d={doc} tc={tc} /></div>}
       <div className="fila entre">
-        <span className="muted">Enviar la cotización al correo del cliente: <b>{correo}</b></span>
+        <span className="muted">Enviar la cotización en PDF al correo del cliente: <b>{correo}</b></span>
         <button className="btn" onClick={enviar} disabled={enviando}>{enviando ? 'Enviando…' : '✉ Enviar por correo'}</button>
       </div>
       {msg && <div className="exito">{msg}</div>}

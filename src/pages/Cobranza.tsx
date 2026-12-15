@@ -11,6 +11,8 @@ import type { Cliente, Credito, EstadoPapeleria, HistorialCredito, KpiCobranza, 
 import Modal from '../components/Modal';
 import DetalleSolicitud from '../components/DetalleSolicitud';
 import { enlaceCorreo, enlaceWhatsApp } from '../lib/compartir';
+import ImportarExcel from '../components/ImportarExcel';
+import { COLUMNAS_CARTERA } from '../lib/importarTablas';
 
 type Pestana = 'cuentas' | 'creditos' | 'favor' | 'kpi';
 
@@ -42,6 +44,7 @@ export default function Cobranza() {
 
 // ---------------------------------------------------------------- Cuentas
 function Cuentas() {
+  const { perfil } = useAuth();
   const { datos, recargar } = useCarga(() => q<CuentaCobranza[]>(supabase.from('v_cobranza_cuentas').select('*').order('fecha_vencimiento', { ascending: true, nullsFirst: false })));
   const [seccion, setSeccion] = useState<string>('30');
   const [filtro, setFiltro] = useState('saldo');
@@ -66,6 +69,17 @@ function Cuentas() {
 
   return (
     <>
+      {(perfil?.rol === 'cobranza' || perfil?.rol === 'director') && (
+        <div className="fila" style={{ justifyContent: 'flex-end', marginBottom: 8 }}>
+          <ImportarExcel boton="📥 Importar cartera (Excel)" titulo="Importar cartera de financiamiento" queEs="cartera" columnas={COLUMNAS_CARTERA}
+            rpc="importar_cartera" plantilla="/plantillas/plantilla_cartera.xlsx" onListo={recargar}
+            explicacion={<>Sube tu Excel de clientes con adeudo. Columnas obligatorias: <b>Cliente, Folio, Fecha</b> (desde cuándo corre el plazo) y <b>Total</b>. Opcionales: Pagado o Saldo, Plazo (30/60/90; vacío = según el monto), Celular (obligatorio si el cliente no existe), RFC, Correo, Vendedor. La app calcula vencimiento y estado. Subir el mismo archivo otra vez no duplica.</>}
+            vista={[{ titulo: 'Cliente', valor: (f) => String(f.cliente ?? '') }, { titulo: 'Folio', valor: (f) => String(f.folio ?? '') },
+              { titulo: 'Fecha', valor: (f) => (f.fecha ? fecha(String(f.fecha)) : '—') }, { titulo: 'Total', valor: (f) => (f.total != null ? pesos(Number(f.total)) : '—') },
+              { titulo: 'Pagado / saldo', valor: (f) => (f.pagado != null ? `pagado ${pesos(Number(f.pagado))}` : f.saldo != null ? `saldo ${pesos(Number(f.saldo))}` : '—') },
+              { titulo: 'Plazo', valor: (f) => String(f.plazo || 'según monto') }, { titulo: 'Vendedor', valor: (f) => String(f.vendedor ?? '') }]} />
+        </div>
+      )}
       {(extremas > 0 || vencidas > 0 || porVencer > 0) && (
         <div className="alerta-caja" style={{ marginBottom: 12 }}>
           {extremas > 0 && <b style={{ color: 'var(--error)' }}>⚠ {extremas} cuenta(s) EXTREMA (vencidas sin ningún pago). </b>}

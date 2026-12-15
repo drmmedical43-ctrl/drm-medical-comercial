@@ -47,7 +47,7 @@ export function htmlCotizacion(c: CotizacionCorreo): string {
   <div style="background:#00b0f0;color:#ffffff;padding:10px 20px;font-weight:700">COTIZACIÓN ${esc(c.folio)}</div>
   <div style="padding:16px 20px">
     <p>Hola, ${esc(c.cliente)}.</p>
-    <p>Le compartimos su cotización <b>${esc(c.folio)}</b>${c.fecha ? ` del ${esc(c.fecha)}` : ''}.</p>
+    <p>Le compartimos su cotización <b>${esc(c.folio)}</b>${c.fecha ? ` del ${esc(c.fecha)}` : ''}. Adjuntamos el PDF.</p>
     <table style="width:100%;border-collapse:collapse;font-size:14px">
       <thead><tr style="background:#eaf6fd;color:#003060">
         <th style="padding:6px 8px;text-align:left">Producto</th><th style="padding:6px 8px;text-align:right">Cant.</th>

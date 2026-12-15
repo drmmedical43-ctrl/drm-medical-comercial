@@ -182,3 +182,11 @@ Pruebas: 19_casos_importar_stock (13), e2e/stock.smoke.mjs (8), vitest importarS
 - En cualquier cotización (incluida confirmada) el director ve «🗑 Eliminar cotización» (pide nota). Se borran sus renglones; la bitácora guarda la nota y una copia.
 - Si ya tiene solicitud, primero hay que cancelar y eliminar la solicitud (script 28).
 - Correr `29_eliminar_cotizacion.sql` después del 28.
+
+## Ajuste: importar cartera y clientes, remisión de contado, datos fiscales al facturar y PDF (script 30)
+- Cobranza › Cuentas › «📥 Importar cartera (Excel)» (cobranza y director): un renglón por factura con adeudo. Obligatorias Cliente, Folio, Fecha (desde cuándo corre el plazo) y Total; opcionales Pagado o Saldo, Plazo (vacío = R4 por monto), Celular, RFC, Correo, Vendedor. Cada adeudo queda como cuenta «importada» con vencimiento y estado calculados; lo ya pagado entra como pago «importado» (no cuenta en el KPI del periodo). El mismo folio no se duplica. Plantilla: `/plantillas/plantilla_cartera.xlsx`.
+- Clientes › «📥 Importar clientes (Excel)»: entran como clientes en base de datos (no prospectos). Obligatorias Nombre, Celular, Dirección. Plantilla: `/plantillas/plantilla_clientes.xlsx`.
+- Alta de cliente: «Nuevo (prospecto)» o «Ya era cliente (base de datos)». Datos fiscales opcionales (se piden al facturar).
+- Solicitud: la remisión es solo de contado (no hereda «parciales» de la factura, sin pago a 15 días). Si un cliente sin RFC pide factura, sus datos fiscales se capturan ahí mismo.
+- Documento formal: solo PDF (se quitaron los botones de imagen). «Enviar por correo» adjunta el PDF: volver a publicar `enviar-cotizacion`.
+- Correr `30_importar_cartera_clientes.sql` después del 29.

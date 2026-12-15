@@ -13,12 +13,15 @@ export default function ClienteForm({ inicial, onGuardado, onCancelar }: { inici
     correo: inicial?.correo ?? '', direccion: inicial?.direccion ?? '', rfc: inicial?.rfc ?? '', direccion_fiscal: inicial?.direccion_fiscal ?? '',
   });
   const [errores, setErrores] = useState<string[]>([]);
+  const [yaEra, setYaEra] = useState<'' | 'nuevo' | 'cartera'>('');
+  const [fiscal, setFiscal] = useState(!!(inicial?.rfc || inicial?.direccion_fiscal));
   const [guardando, setGuardando] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
 
   async function guardar(e: React.FormEvent) {
     e.preventDefault();
     const errs = validaCliente(f);
+    if (!inicial && !yaEra) errs.unshift('Indica si es un cliente nuevo (prospecto) o uno que ya tenías.');
     setErrores(errs);
     if (errs.length) return;
     setGuardando(true);
@@ -45,14 +48,30 @@ export default function ClienteForm({ inicial, onGuardado, onCancelar }: { inici
     const r = inicial
       ? await supabase.from('clientes').update(fila).eq('id', inicial.id).select().single()
       : await supabase.from('clientes').insert(fila).select().single();
+    if (r.error) { setGuardando(false); setErrores([mensajeError(r.error)]); return; }
+    let c = r.data as Cliente;
+    if (!inicial && yaEra === 'cartera') {
+      const m = await supabase.rpc('marcar_cliente_existente', { p_id: c.id });
+      if (m.error) { setGuardando(false); setErrores([`El cliente se guardó como prospecto: ${mensajeError(m.error)}`]); return; }
+      c = m.data as Cliente;
+    }
     setGuardando(false);
-    if (r.error) { setErrores([mensajeError(r.error)]); return; }
-    onGuardado(r.data as Cliente);
+    onGuardado(c);
   }
 
   const rfcMal = f.rfc.length >= 12 && !validaRFC(f.rfc);
   return (
     <form onSubmit={guardar}>
+      {!inicial && (
+        <div className="campo" style={{ marginBottom: 12 }}>
+          <label>¿Es cliente nuevo o ya era cliente? *</label>
+          <div className="segmentos">
+            <button type="button" className={yaEra === 'nuevo' ? 'activo' : ''} onClick={() => setYaEra('nuevo')}>Nuevo (prospecto)</button>
+            <button type="button" className={yaEra === 'cartera' ? 'activo' : ''} onClick={() => setYaEra('cartera')}>Ya era cliente (base de datos)</button>
+          </div>
+          <span className="ayuda">{yaEra === 'cartera' ? 'Entra directo como cliente: es de tu cartera que ya tenías.' : 'Un cliente nuevo queda como prospecto hasta que se confirme su primer pedido.'}</span>
+        </div>
+      )}
       <div className="rejilla-2">
         <div className="campo"><label>Nombre o razón social *</label><input value={f.nombre} onChange={set('nombre')} required /></div>
         <div className="campo"><label>Celular (WhatsApp) *</label><input value={f.telefono} onChange={set('telefono')} inputMode="tel" placeholder="10 dígitos" required /></div>
@@ -65,14 +84,17 @@ export default function ClienteForm({ inicial, onGuardado, onCancelar }: { inici
           <span className="ayuda">Necesario para crédito (define la papelería).</span>
         </div>
       </div>
-      <div className="tarjeta celeste" style={{ marginTop: 12, marginBottom: 0 }}>
-        <div className="muted" style={{ marginBottom: 8 }}>Datos fiscales: <b>solo obligatorios para factura o financiamiento</b>. Un cliente de contado se vende con remisión sin RFC.</div>
+      {!fiscal && (
+        <button type="button" className="btn texto" style={{ marginTop: 8 }} onClick={() => setFiscal(true)}>+ Agregar datos fiscales (opcional: se piden al facturar)</button>
+      )}
+      {fiscal && <div className="tarjeta celeste" style={{ marginTop: 12, marginBottom: 0 }}>
+        <div className="muted" style={{ marginBottom: 8 }}>Datos fiscales: <b>opcionales al dar de alta</b>. Se piden al hacer una factura o un financiamiento; la remisión de contado no los necesita.</div>
         <div className="rejilla-2">
           <div className={`campo ${rfcMal ? 'invalido' : ''}`}><label>RFC</label><input value={f.rfc} onChange={(e) => setF({ ...f, rfc: e.target.value.toUpperCase() })} maxLength={13} />
             <span className="ayuda">{rfcMal ? 'Formato o fecha inválidos' : '12 (moral) o 13 (física) caracteres'}</span></div>
           <div className="campo"><label>Dirección fiscal</label><input value={f.direccion_fiscal} onChange={set('direccion_fiscal')} /></div>
         </div>
-      </div>
+      </div>}
       {errores.length > 0 && <div className="errores"><ul>{errores.map((x) => <li key={x}>{x}</li>)}</ul></div>}
       <div className="fila" style={{ marginTop: 12, justifyContent: 'flex-end' }}>
         <button type="button" className="btn sec" onClick={onCancelar}>Cancelar</button>

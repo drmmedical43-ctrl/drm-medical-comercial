@@ -21,6 +21,7 @@ async function sesion(page, rol) {
       const b = req.postDataJSON(); log.push({ t, b });
       if (t === 'importar_cartera') return r.fulfill({ json: { importadas: 1, clientes_nuevos: 1, omitidas: [], errores: [{ fila: 3, folio: 'A-1240', error: 'cliente nuevo «Dr. Juan Ejemplo»: falta su celular (10 dígitos)' }] } });
       if (t === 'importar_clientes') return r.fulfill({ json: { importados: 2, omitidos: [], errores: [] } });
+      if (t === 'guardar_historial_previo') return r.fulfill({ json: { ...clientes[0], id: 9, nombre: 'Ya Era', prospecto: false, compras_previas: b.p_compras, monto_facturado_previo: b.p_monto } });
       if (t === 'marcar_cliente_existente') return r.fulfill({ json: { ...clientes[0], id: 9, nombre: 'Ya Era', prospecto: false } });
       if (t === 'crear_solicitud') return r.fulfill({ json: { id: 41, folio: 'REM-0041', tipo: 'remision', flujo: 'venta_directa', cliente_id: 1, vendedor_id: uid, estado: 'pendiente', total: 400, subtotal: 400, iva: 0, creado_en: new Date().toISOString() } });
       if (t === 'papeleria_estado') return r.fulfill({ json: [{ tipo_persona: null, faltantes: ['tipo_persona'], completa: false }] });
@@ -68,6 +69,8 @@ async function sesion(page, rol) {
   const c = log.find((x) => x.t === 'importar_clientes');
   ok(c && c.b.p_filas.length === 2 && c.b.p_filas[0].nombre === 'Clínica Ejemplo' && c.b.p_filas[0].celular === '6691112233' && c.b.p_filas[0].direccion === 'Av. Ejemplo 123, Mazatlán',
     'Vendedora: importa su cartera de clientes desde la plantilla');
+  ok(c && c.b.p_filas[0].compras_previas === 8 && c.b.p_filas[0].monto_facturado_previo === 125400.5 && c.b.p_filas[1].compras_previas === null,
+    'La plantilla trae «Veces que ha comprado» y «Monto facturado» (opcionales)');
   await page.keyboard.press('Escape'); await page.goto(BASE + '/clientes');
   await page.getByRole('button', { name: '+ Nuevo cliente' }).click();
   ok(await page.getByText('Dirección fiscal', { exact: true }).count() === 0 && await page.getByRole('button', { name: /Agregar datos fiscales/ }).count() === 1, 'Alta de cliente: RFC y dirección fiscal no se piden (opcionales, se piden al facturar)');
@@ -77,11 +80,17 @@ async function sesion(page, rol) {
   await page.getByRole('button', { name: 'Guardar cliente' }).click();
   await page.getByText('Indica si es un cliente nuevo').waitFor();
   ok(true, 'Pide elegir «Nuevo» o «Ya era cliente»');
+  ok(await page.getByTestId('historial-form').count() === 0, 'Antes de elegir, no pide historial');
+  await page.getByRole('button', { name: 'Nuevo (prospecto)' }).click();
+  ok(await page.getByTestId('historial-form').count() === 0, 'Un prospecto no lleva historial de compras');
   await page.getByRole('button', { name: 'Ya era cliente (base de datos)' }).click();
+  await page.getByLabel('Veces que ha comprado').fill('12');
+  await page.getByLabel('Monto facturado en total ($)').fill('154,300.50');
   await page.screenshot({ path: `${OUT}/I3_alta.png` });
   await page.getByRole('button', { name: 'Guardar cliente' }).click();
   await page.waitForTimeout(500);
   ok(log.some((x) => x.t === 'insert_cliente') && log.some((x) => x.t === 'marcar_cliente_existente' && x.b.p_id === 9), '«Ya era cliente» lo guarda como cliente en base de datos');
+  ok(log.some((x) => x.t === 'guardar_historial_previo' && x.b.p_id === 9 && x.b.p_compras === 12 && x.b.p_monto === 154300.5), 'Guarda las veces que ha comprado y el monto facturado');
   await page.close();
 }
 {

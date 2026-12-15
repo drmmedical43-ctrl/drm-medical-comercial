@@ -10,6 +10,7 @@ import ClienteForm from '../components/ClienteForm';
 import Expediente from '../components/Expediente';
 import ImportarExcel from '../components/ImportarExcel';
 import { COLUMNAS_CLIENTES } from '../lib/importarTablas';
+import { pesos } from '../lib/format';
 
 export default function Clientes() {
   const { perfil } = useAuth();
@@ -48,7 +49,7 @@ export default function Clientes() {
         <div className="fila">
           <ImportarExcel boton="📥 Importar clientes (Excel)" titulo="Importar clientes que ya tenías" queEs="clientes" columnas={COLUMNAS_CLIENTES}
             rpc="importar_clientes" plantilla="/plantillas/plantilla_clientes.xlsx" onListo={recargar}
-            explicacion={<>Para pasar tu cartera de clientes a la app: entran como <b>clientes en base de datos</b> (no prospectos){dir ? '' : ' y a tu nombre'}. Obligatorias: <b>Nombre y Celular</b>; también <b>Dirección</b> de entrega. Opcionales: Correo, Tipo de persona (PF/PM), RFC, Dirección fiscal{dir ? ', Vendedor' : ''}. Los que ya existan (mismo RFC, o mismo nombre y celular) no se duplican.</>}
+            explicacion={<>Para pasar tu cartera de clientes a la app: entran como <b>clientes en base de datos</b> (no prospectos){dir ? '' : ' y a tu nombre'}. Obligatorias: <b>Nombre y Celular</b>; también <b>Dirección</b> de entrega. Opcionales: Correo, Tipo de persona (PF/PM), RFC, Dirección fiscal{dir ? ', Vendedor' : ''}, Veces que ha comprado y Monto facturado (su historial antes de la app; no toca existencias). Los que ya existan (mismo RFC, o mismo nombre y celular) no se duplican.</>}
             vista={[{ titulo: 'Nombre', valor: (f) => String(f.nombre ?? '') }, { titulo: 'Celular', valor: (f) => String(f.celular ?? '') },
               { titulo: 'Dirección', valor: (f) => String(f.direccion ?? '') }, { titulo: 'RFC', valor: (f) => String(f.rfc ?? '') },
               ...(dir ? [{ titulo: 'Vendedor', valor: (f: Record<string, unknown>) => String(f.vendedor ?? '') }] : [])]} />
@@ -100,6 +101,10 @@ export default function Clientes() {
             <div><div className="muted">Dirección fiscal</div>{detalle.direccion_fiscal ?? '—'}</div>
             <div><div className="muted">Correo</div>{detalle.correo ?? '—'}</div>
             <div><div className="muted">Tipo de persona</div>{detalle.tipo_persona ?? 'Sin definir'}</div>
+            {(detalle.compras_previas != null || detalle.monto_facturado_previo != null) && (
+              <div data-testid="historial-previo"><div className="muted">Antes de la app</div>
+                <b>{detalle.compras_previas ?? '—'} compra(s)</b> · facturado {detalle.monto_facturado_previo != null ? pesos(detalle.monto_facturado_previo) : '—'}</div>
+            )}
           </div>
           {dir && (
             <div className="campo" style={{ marginTop: 12, maxWidth: 320 }}>

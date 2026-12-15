@@ -204,3 +204,9 @@ Pruebas: 19_casos_importar_stock (13), e2e/stock.smoke.mjs (8), vitest importarS
 - Alerta a almacén (ya existía): cuando lo disponible (existencia − apartado) llega al mínimo → Almacén › Alertas de stock, Catálogo y su checklist. Ahora Almacén también ve «Pedidos que no alcanzan».
 - Vendedora: al capturar una cotización o solicitud, cada renglón avisa «No alcanza» (sin existencia, o lo que hay ya está apartado). En Flujo de trabajo › «Tus pedidos que no alcanzan» y en el detalle de la solicitud. Cobranza y dirección también los ven. No bloquea: es aviso.
 - Correr `32_stock_minimo_faltantes.sql` después del 31.
+
+## Ajuste: historial de compras de un cliente que ya se tenía (script 33)
+- Un cliente dado de alta como «Ya era cliente (base de datos)» entra directo a **Clientes** (no a Prospectos).
+- Opcional: «Veces que ha comprado» y «Monto facturado en total» (todas sus compras antes de la app). Se capturan al darlo de alta, en «Editar datos» y con esas dos columnas en el Excel de clientes. Se ven en el detalle del cliente («Antes de la app»).
+- Es solo informativo: no toca existencias del catálogo, ni ventas, cobranza o rendimiento.
+- Correr `33_historial_previo_cliente.sql` después del 32.

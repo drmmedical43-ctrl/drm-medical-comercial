@@ -85,6 +85,8 @@ export const COLUMNAS_CARTERA: Columna[] = [
   { clave: 'rfc', nombres: ['RFC'] },
   { clave: 'correo', nombres: ['Correo', 'Email', 'E mail'] },
   { clave: 'vendedor', nombres: ['Vendedor', 'Vendedora', 'Asesor', 'Agente'] },
+  { clave: 'compras_previas', nombres: ['Veces que ha comprado', 'Compras', 'Numero de compras', 'Veces'], tipo: 'numero' },
+  { clave: 'monto_facturado_previo', nombres: ['Monto facturado', 'Total facturado', 'Monto facturado total', 'Facturado'], tipo: 'numero' },
 ];
 
 export const COLUMNAS_CLIENTES: Columna[] = [
@@ -96,4 +98,6 @@ export const COLUMNAS_CLIENTES: Columna[] = [
   { clave: 'rfc', nombres: ['RFC'] },
   { clave: 'direccion_fiscal', nombres: ['Direccion fiscal', 'Domicilio fiscal'] },
   { clave: 'vendedor', nombres: ['Vendedor', 'Vendedora', 'Asesor', 'Agente'] },
+  { clave: 'compras_previas', nombres: ['Veces que ha comprado', 'Compras', 'Numero de compras', 'Veces'], tipo: 'numero' },
+  { clave: 'monto_facturado_previo', nombres: ['Monto facturado', 'Total facturado', 'Monto facturado total', 'Facturado'], tipo: 'numero' },
 ];

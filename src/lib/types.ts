@@ -6,6 +6,7 @@ export type TipoPersona = 'PF' | 'PM';
 export interface Cliente {
   id: number; nombre: string; tipo_persona: TipoPersona | null; telefono: string; correo: string | null;
   direccion: string; rfc: string | null; direccion_fiscal: string | null; vendedor_id: string | null; activo: boolean; creado_en: string; prospecto?: boolean;
+  compras_previas?: number | null; monto_facturado_previo?: number | null;
 }
 
 export interface Producto {

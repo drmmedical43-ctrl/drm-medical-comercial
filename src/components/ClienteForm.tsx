@@ -16,11 +16,17 @@ export default function ClienteForm({ inicial, onGuardado, onCancelar }: { inici
   const [yaEra, setYaEra] = useState<'' | 'nuevo' | 'cartera'>('');
   const [fiscal, setFiscal] = useState(!!(inicial?.rfc || inicial?.direccion_fiscal));
   const [guardando, setGuardando] = useState(false);
+  const [hist, setHist] = useState({ compras: inicial?.compras_previas?.toString() ?? '', monto: inicial?.monto_facturado_previo?.toString() ?? '' });
+  const pideHist = inicial ? inicial.prospecto === false : yaEra === 'cartera';
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
 
   async function guardar(e: React.FormEvent) {
     e.preventDefault();
     const errs = validaCliente(f);
+    const compras = hist.compras.trim() === '' ? null : Number(hist.compras);
+    const monto = hist.monto.trim() === '' ? null : Number(hist.monto.replace(/[$,\s]/g, ''));
+    if (pideHist && compras !== null && (!Number.isInteger(compras) || compras < 0)) errs.push('Veces que ha comprado: un número entero de 0 o más.');
+    if (pideHist && monto !== null && (!Number.isFinite(monto) || monto < 0)) errs.push('Monto facturado: un número de 0 o más.');
     if (!inicial && !yaEra) errs.unshift('Indica si es un cliente nuevo (prospecto) o uno que ya tenías.');
     setErrores(errs);
     if (errs.length) return;
@@ -55,6 +61,11 @@ export default function ClienteForm({ inicial, onGuardado, onCancelar }: { inici
       if (m.error) { setGuardando(false); setErrores([`El cliente se guardó como prospecto: ${mensajeError(m.error)}`]); return; }
       c = m.data as Cliente;
     }
+    if (pideHist && (compras !== (inicial?.compras_previas ?? null) || monto !== (inicial?.monto_facturado_previo != null ? Number(inicial.monto_facturado_previo) : null))) {
+      const h = await supabase.rpc('guardar_historial_previo', { p_id: c.id, p_compras: compras, p_monto: monto });
+      if (h.error) { setGuardando(false); setErrores([`El cliente se guardó, pero no su historial: ${mensajeError(h.error)}`]); return; }
+      c = h.data as Cliente;
+    }
     setGuardando(false);
     onGuardado(c);
   }
@@ -84,6 +95,15 @@ export default function ClienteForm({ inicial, onGuardado, onCancelar }: { inici
           <span className="ayuda">Necesario para crédito (define la papelería).</span>
         </div>
       </div>
+      {pideHist && (
+        <div className="tarjeta celeste" style={{ marginTop: 12, marginBottom: 0 }} data-testid="historial-form">
+          <div className="muted" style={{ marginBottom: 8 }}>Historial antes de la app (<b>opcional</b>): solo informativo, no toca existencias ni ventas.</div>
+          <div className="rejilla-2">
+            <div className="campo"><label htmlFor="cf-compras">Veces que ha comprado</label><input id="cf-compras" inputMode="numeric" value={hist.compras} onChange={(e) => setHist({ ...hist, compras: e.target.value })} /></div>
+            <div className="campo"><label htmlFor="cf-monto">Monto facturado en total ($)</label><input id="cf-monto" inputMode="decimal" value={hist.monto} onChange={(e) => setHist({ ...hist, monto: e.target.value })} /></div>
+          </div>
+        </div>
+      )}
       {!fiscal && (
         <button type="button" className="btn texto" style={{ marginTop: 8 }} onClick={() => setFiscal(true)}>+ Agregar datos fiscales (opcional: se piden al facturar)</button>
       )}

@@ -74,7 +74,7 @@ export default function Clientes() {
             {filas.map((c) => {
               const v = vendedor(c.vendedor_id);
               return (
-                <tr key={c.id} className="clic" onClick={() => setDetalle(c)}>
+                <tr key={c.id} className="clic" onClick={() => { setMsg(''); setDetalle(c); }}>
                   <td><b>{c.nombre}</b>{c.tipo_persona && <span className="muted"> · {c.tipo_persona}</span>}</td>
                   <td>{c.rfc ?? <span className="muted">sin RFC</span>}</td><td>{c.telefono}</td>
                   <td>{puedeFacturar(c) ? <span className="etiqueta factura">Factura o remisión</span> : <span className="etiqueta remision">Solo remisión (contado)</span>}</td>
@@ -86,14 +86,9 @@ export default function Clientes() {
         </table>
       </div>
 
-      {editar && (
-        <Modal titulo={editar === 'nuevo' ? 'Nuevo cliente' : 'Editar cliente'} onCerrar={() => setEditar(null)}>
-          <ClienteForm inicial={editar === 'nuevo' ? undefined : editar} onCancelar={() => setEditar(null)}
-            onGuardado={() => { setEditar(null); setDetalle(null); recargar(); setMsg('Cliente guardado.'); }} />
-        </Modal>
-      )}
       {detalle && (
         <Modal titulo={detalle.nombre} onCerrar={() => setDetalle(null)} ancho>
+          {msg && <div className="exito">{msg}</div>}
           <div className="rejilla-2">
             <div><div className="muted">RFC</div><b>{detalle.rfc ?? 'Sin RFC (contado, solo remisión)'}</b></div>
             <div><div className="muted">Teléfono</div><b>{detalle.telefono}</b></div>
@@ -122,6 +117,13 @@ export default function Clientes() {
             {tieneRol(perfil, 'director') && <button className="btn texto" style={{ color: 'var(--error)' }} onClick={() => setEliminar(detalle)}>Eliminar cliente</button>}
             {puedeEditar && <button className="btn sec" onClick={() => setEditar(detalle)}>Editar datos</button>}
           </div>
+        </Modal>
+      )}
+      {/* Va después de la ficha: las ventanas comparten z-index y queda enfrente la última que se dibuja. */}
+      {editar && (
+        <Modal titulo={editar === 'nuevo' ? 'Nuevo cliente' : 'Editar cliente'} onCerrar={() => setEditar(null)}>
+          <ClienteForm inicial={editar === 'nuevo' ? undefined : editar} onCancelar={() => setEditar(null)}
+            onGuardado={(c) => { setDetalle(editar === 'nuevo' ? null : c); setEditar(null); recargar(); setMsg('Cliente guardado.'); }} />
         </Modal>
       )}
       {eliminar && <EliminarCliente c={eliminar} onCerrar={(m) => { setEliminar(null); if (m) { setDetalle(null); setMsg(m); recargar(); } }} />}

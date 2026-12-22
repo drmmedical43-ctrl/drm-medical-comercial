@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { supabase, mensajeError } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
+import { decideCredito, esDireccion, tieneRol } from '../lib/permisos';
 import { q, useCarga } from '../lib/datos';
 import { ESTADO_CRED, fecha, fechaHora, pesos } from '../lib/format';
 import { nivelCredito, PLAZO } from '../lib/credito';
@@ -28,15 +29,17 @@ const diasRestantes = (creado: string) => Math.max(0, Math.ceil((venceEn(creado)
 
 export default function FlujoTrabajo() {
   const { perfil } = useAuth();
-  const rol = perfil!.rol!;
-  const esVend = rol === 'vendedor';
-  const acepta = rol === 'cobranza' || rol === 'director';
-  const dir = rol === 'director' || rol === 'gerente_comercial';
+  const vende = tieneRol(perfil, 'vendedor');
+  const acepta = decideCredito(perfil);
+  const dir = esDireccion(perfil);
+  // Solo ventas: ve lo suyo. Quien además es Cobranza o dirección ve lo de todos, más los avisos de sus propias ventas.
+  const esVend = vende && !acepta && !dir;
   const { datos, recargar } = useCarga(async () => {
     await supabase.rpc('cancelar_pedidos_vencidos');   // por si el reloj automático aún no pasa
     let solQ = supabase.from('solicitudes').select('*').eq('estado', 'pendiente');
     let cotQ = supabase.from('cotizaciones').select('*').eq('estado', 'en_espera');
-    if (esVend) { solQ = solQ.eq('vendedor_id', perfil!.id); cotQ = cotQ.eq('vendedor_id', perfil!.id); }
+    if (esVend) solQ = solQ.eq('vendedor_id', perfil!.id);
+    if (!dir) cotQ = cotQ.eq('vendedor_id', perfil!.id);
     const hace14 = new Date(Date.now() - 14 * DIA).toISOString();
     let docsQ = supabase.from('solicitudes').select('*').not('docs_pedidos_en', 'is', null).not('estado', 'in', '(cancelada,cerrada)');
     docsQ = esVend ? docsQ.eq('vendedor_id', perfil!.id).is('docs_listos_en', null) : docsQ.is('docs_revisados_en', null);
@@ -44,16 +47,16 @@ export default function FlujoTrabajo() {
     const [creditos, pendientes, vencidas, cots, clientes, perfiles, docsPedidos, sinStock] = await Promise.all([
       q<Credito[]>(supabase.from('creditos').select('*').order('id', { ascending: false })),
       q<Solicitud[]>(solQ.order('creado_en')),
-      esVend ? q<Solicitud[]>(supabase.from('solicitudes').select('*').eq('vendedor_id', perfil!.id).eq('estado', 'cancelada')
+      vende ? q<Solicitud[]>(supabase.from('solicitudes').select('*').eq('vendedor_id', perfil!.id).eq('estado', 'cancelada')
         .like('cancelada_motivo', 'Venció%').gte('creado_en', hace14).order('id', { ascending: false })) : Promise.resolve([] as Solicitud[]),
-      rol !== 'cobranza' ? q<Cotizacion[]>(cotQ.order('fecha')) : Promise.resolve([] as Cotizacion[]),
+      dir || vende ? q<Cotizacion[]>(cotQ.order('fecha')) : Promise.resolve([] as Cotizacion[]),
       q<Cliente[]>(supabase.from('clientes').select('*')),
       q<Pick<Perfil, 'id' | 'nombre' | 'usuario'>[]>(supabase.from('perfiles').select('id, nombre, usuario')),
-      rol === 'almacen' || rol === 'entrega' ? Promise.resolve([] as Solicitud[]) : q<Solicitud[]>(docsQ.order('docs_pedidos_en')),
+      q<Solicitud[]>(docsQ.order('docs_pedidos_en')),
       sinStockP,
     ]);
     const conCredito = new Set(creditos.map((c) => c.solicitud_id));
-    const avisos = esVend ? creditos.filter(visibleEnFlujo) : [];
+    const avisos = vende ? creditos.filter(visibleEnFlujo) : [];
     const solsAviso = avisos.length ? await q<Solicitud[]>(supabase.from('solicitudes').select('*').in('id', avisos.map((c) => c.solicitud_id)).eq('vendedor_id', perfil!.id)) : [];
     return {
       contado: pendientes.filter((s) => !conCredito.has(s.id)),
@@ -74,7 +77,7 @@ export default function FlujoTrabajo() {
     <div>
       <h1>Flujo de trabajo</h1>
       <p className="muted">{esVend ? 'Tus cotizaciones y pedidos pendientes de confirmar, y las respuestas de Cobranza que necesitan algo de ti.'
-        : rol === 'cobranza' ? 'Pedidos de contado por aceptar al recibir el pago y créditos por revisar.'
+        : !dir ? 'Pedidos de contado por aceptar al recibir el pago y créditos por revisar.'
         : 'Todo lo pendiente de confirmar: cotizaciones, pedidos de contado, créditos y financiados por autorizar.'}</p>
       {nada && <div className="tarjeta muted">Nada pendiente. 🎉</div>}
 
@@ -131,17 +134,17 @@ export default function FlujoTrabajo() {
 
       {datos.cots.length > 0 && (
         <section data-testid="flujo-cotizaciones">
-          <h2>{esVend ? 'Tus cotizaciones en espera' : 'Cotizaciones en espera'}</h2>
+          <h2>{!dir ? 'Tus cotizaciones en espera' : 'Cotizaciones en espera'}</h2>
           <div className="tarjeta tabla-caja">
             <table className="tabla">
-              <thead><tr><th>Folio</th><th>Cliente</th>{!esVend && <th>Vendedora</th>}<th>Fecha</th><th className="num">Total</th></tr></thead>
+              <thead><tr><th>Folio</th><th>Cliente</th>{dir && <th>Vendedora</th>}<th>Fecha</th><th className="num">Total</th></tr></thead>
               <tbody>{datos.cots.map((c) => (
                 <tr key={c.id}><td><b>{c.folio}</b></td><td>{cli(c.cliente_id)?.nombre ?? '—'}{cli(c.cliente_id)?.prospecto && <span className="etiqueta en_espera" style={{ marginLeft: 6 }}>Prospecto</span>}</td>
-                  {!esVend && <td>{quien(c.vendedor_id)}</td>}<td>{fecha(c.fecha)}</td><td className="num">{pesos(c.total)}</td></tr>
+                  {dir && <td>{quien(c.vendedor_id)}</td>}<td>{fecha(c.fecha)}</td><td className="num">{pesos(c.total)}</td></tr>
               ))}</tbody>
             </table>
           </div>
-          {esVend && <p className="muted">Ábrela en Cotizaciones para confirmarla y generar el pedido.</p>}
+          {!dir && <p className="muted">Ábrela en Cotizaciones para confirmarla y generar el pedido.</p>}
         </section>
       )}
 

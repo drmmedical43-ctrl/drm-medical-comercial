@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase, mensajeError, errorFuncion } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
+import { tieneRol } from '../lib/permisos';
 import { cargarClientes, cargarPerfiles, cargarProductos, q, useCarga } from '../lib/datos';
 import { ESTADO_COT, fecha, pesos } from '../lib/format';
 import { totales } from '../lib/calculos';
@@ -36,7 +37,7 @@ export default function Cotizaciones() {
 
   return (
     <div>
-      <div className="fila entre"><h1>Cotizaciones</h1>{perfil?.rol && ['vendedor', 'director', 'gerente_comercial'].includes(perfil.rol) && <button className="btn" onClick={() => setAbierta('nueva')}>+ Nueva cotización</button>}</div>
+      <div className="fila entre"><h1>Cotizaciones</h1>{tieneRol(perfil, 'vendedor', 'director', 'gerente_comercial') && <button className="btn" onClick={() => setAbierta('nueva')}>+ Nueva cotización</button>}</div>
       <div className="tarjeta fila">
         <input className="caja" style={{ flex: 2, minWidth: 200 }} placeholder="Buscar folio o cliente…" value={busca} onChange={(e) => setBusca(e.target.value)} />
         <select className="caja" style={{ flex: 1, minWidth: 150 }} value={filtro} onChange={(e) => setFiltro(e.target.value)}>
@@ -145,7 +146,7 @@ function EditorCotizacion({ id, onSalir }: { id: number | null; onSalir: () => v
       )}
       {compartir && doc && <CompartirDocumento onCerrar={() => setCompartir(false)} d={doc} />}
 
-      {guardada && perfil?.rol === 'director' && <EliminarCotizacion cot={guardada} onListo={onSalir} />}
+      {guardada && tieneRol(perfil, 'director') && <EliminarCotizacion cot={guardada} onListo={onSalir} />}
 
       {/* Selector FIJO (sticky): se queda arriba mientras bajas por la lista */}
       {editable && <SelectorProductos productos={datos.productos} onAgregar={agregar} />}

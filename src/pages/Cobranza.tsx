@@ -3,7 +3,7 @@ import { supabase, mensajeError } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { q, useCarga } from '../lib/datos';
 import { ESTADO_CRED, FLUJO_TXT, RECOMENDACION, DOC_TXT, fecha, fechaHora, pesos } from '../lib/format';
-import { decideCredito } from '../lib/permisos';
+import { decideCredito, tieneRol } from '../lib/permisos';
 import { nivelCredito } from '../lib/credito';
 import { hoyMx, periodo, type TipoPeriodo } from '../lib/periodos';
 import { ESTADO_CUENTA, SECCIONES, alertaPrincipal, exportarDeudores, type CuentaCobranza, type PagoCobranza, type Restructura } from '../lib/cobranza';
@@ -69,7 +69,7 @@ function Cuentas() {
 
   return (
     <>
-      {(perfil?.rol === 'cobranza' || perfil?.rol === 'director') && (
+      {tieneRol(perfil, 'cobranza', 'director') && (
         <div className="fila" style={{ justifyContent: 'flex-end', marginBottom: 8 }}>
           <ImportarExcel boton="📥 Importar cartera (Excel)" titulo="Importar cartera de financiamiento" queEs="cartera" columnas={COLUMNAS_CARTERA}
             rpc="importar_cartera" plantilla="/plantillas/plantilla_cartera.xlsx" onListo={recargar}
@@ -132,7 +132,7 @@ function Cuentas() {
 
 function DetalleCuenta({ cuenta, onCerrar }: { cuenta: CuentaCobranza; onCerrar: (cambio: boolean) => void }) {
   const { perfil } = useAuth();
-  const decide = decideCredito(perfil?.rol);
+  const decide = decideCredito(perfil);
   const { datos, recargar } = useCarga(async () => {
     const [c, pagos, restr, cli] = await Promise.all([
       q<CuentaCobranza>(supabase.from('v_cobranza_cuentas').select('*').eq('id', cuenta.id).single()),
@@ -270,7 +270,7 @@ function CreditosNuevos({ onCambio }: { onCambio: () => void }) {
 
 function TarjetaCredito({ f, abierto, onAbrir, onCambio }: { f: FilaCredito; abierto: boolean; onAbrir: () => void; onCambio: () => void }) {
   const { perfil } = useAuth();
-  const decide = decideCredito(perfil?.rol);
+  const decide = decideCredito(perfil);
   const { cr, s, cliente, vendedor } = f;
   const [extra, setExtra] = useState<{ hist: HistorialCredito; pap: EstadoPapeleria } | null>(null);
   const [motivoR3, setMotivoR3] = useState('');
@@ -369,7 +369,7 @@ interface SaldoFavor { id: number; cliente_id: number; cliente: string; folio: s
 /** Regla 2026-12-09: el cliente decide (aplicar a otra cuenta suya o devolver) y Cobranza lo autoriza. */
 function SaldosFavor() {
   const { perfil } = useAuth();
-  const decide = decideCredito(perfil?.rol);
+  const decide = decideCredito(perfil);
   const { datos, recargar } = useCarga(async () => {
     const [saldos, cuentas] = await Promise.all([
       q<SaldoFavor[]>(supabase.from('v_saldos_favor').select('*').order('id', { ascending: false })),

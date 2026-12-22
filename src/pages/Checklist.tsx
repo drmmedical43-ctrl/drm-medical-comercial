@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { supabase, mensajeError } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
-import { esDireccion } from '../lib/permisos';
+import { esDireccion, puestosDe, tieneRol } from '../lib/permisos';
 import { q, useCarga } from '../lib/datos';
 import { fecha, fechaHora, ROL_TXT } from '../lib/format';
 import { hoyMx } from '../lib/periodos';
@@ -21,12 +21,12 @@ export const cargarMiChecklist = () => q<MarcaHoy[]>(supabase.rpc('mi_checklist_
 /** Checklist diaria por puesto: cada quien marca hecho / no hecho (la base guarda quién y a qué hora). */
 export default function Checklist() {
   const { perfil } = useAuth();
-  const dir = esDireccion(perfil?.rol);
+  const dir = esDireccion(perfil);
   const [tab, setTab] = useState<'mia' | 'pendientes' | 'puntos' | 'mapa'>('mia');
   return (
     <div>
       <h1>Checklist del día</h1>
-      <div className="muted" style={{ marginTop: -6, marginBottom: 10 }}>{fecha(hoyMx())} · {perfil?.rol && ROL_TXT[perfil.rol]}</div>
+      <div className="muted" style={{ marginTop: -6, marginBottom: 10 }}>{fecha(hoyMx())} · {puestosDe(perfil).map((r) => ROL_TXT[r]).join(' · ')}</div>
       <div className="pestanas">
         <button className={tab === 'mia' ? 'activo' : ''} onClick={() => setTab('mia')}>Mi checklist</button>
         {dir && <button className={tab === 'pendientes' ? 'activo' : ''} onClick={() => setTab('pendientes')}>Pendientes por puesto</button>}
@@ -117,7 +117,7 @@ function Puntos() {
   const [texto, setTexto] = useState('');
   const [para, setPara] = useState('');   // '' = todo el puesto; si no, id de la persona
   const perfiles = useCarga(cargarPerfiles);
-  const personas = (perfiles.datos ?? []).filter((x: Perfil) => x.activo && x.rol === rol);
+  const personas = (perfiles.datos ?? []).filter((x: Perfil) => x.activo && tieneRol(x, rol));
   const nombre = (id: string | null) => { const x = perfiles.datos?.find((y) => y.id === id); return x ? (x.nombre || x.usuario) : ''; };
   const [err, setErr] = useState(''); const [msg, setMsg] = useState('');
   const { datos, recargar } = useCarga(() => q<Punto[]>(supabase.from('checklist_puntos').select('*').eq('rol', rol).order('orden').order('id')), [rol]);

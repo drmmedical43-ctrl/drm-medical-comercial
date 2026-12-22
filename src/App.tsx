@@ -31,7 +31,7 @@ export default function App() {
   const { perfil, cargando } = useAuth();
   if (cargando) return <div className="cargando">Cargando…</div>;
   if (!perfil?.rol) return <Login />;
-  const menu = menuPara(perfil.rol);
+  const menu = menuPara(perfil);
   return (
     <Routes>
       <Route element={<Layout />}>

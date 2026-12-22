@@ -20,7 +20,7 @@ const GRIS = '#5b6b7c';
 /** Rendimiento: personal para el vendedor; general (o por vendedor) para director y gerente_comercial. */
 export default function Rendimiento() {
   const { perfil } = useAuth();
-  const dir = esDireccion(perfil?.rol);
+  const dir = esDireccion(perfil);
   const [tipo, setTipo] = useState<TipoPeriodo>('mes');
   const [desde, setDesde] = useState(''); const [hasta, setHasta] = useState('');
   const [vendedor, setVendedor] = useState('');

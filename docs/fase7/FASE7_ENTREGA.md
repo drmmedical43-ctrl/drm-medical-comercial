@@ -210,3 +210,12 @@ Pruebas: 19_casos_importar_stock (13), e2e/stock.smoke.mjs (8), vitest importarS
 - Opcional: «Veces que ha comprado» y «Monto facturado en total» (todas sus compras antes de la app). Se capturan al darlo de alta, en «Editar datos» y con esas dos columnas en el Excel de clientes. Se ven en el detalle del cliente («Antes de la app»).
 - Es solo informativo: no toca existencias del catálogo, ni ventas, cobranza o rendimiento.
 - Correr `33_historial_previo_cliente.sql` después del 32.
+
+## Ajuste: varios puestos por usuario (script 34)
+- Usuarios › «+ Nuevo usuario» o «Editar»: un **puesto principal** y, en «También cubre», los demás que cubra la persona. La lista y el menú muestran todos.
+- La persona ve las secciones y tiene los permisos de todos sus puestos, una sola checklist con los puntos de todos, y los avisos de cada uno. La app abre en la pantalla del puesto principal. Si uno es de dirección, ese queda como principal.
+- Se mantienen las reglas: solo el director da o modifica puestos de dirección (también como adicionales), nadie cambia los suyos, y cada cambio pide motivo y queda en bitácora con todos los puestos.
+- Quien tiene Ventas y Cobranza puede aceptar pedidos que esa misma persona vendió.
+- Para programar: los permisos se revisan con `tiene_rol(...)` (base) y `tieneRol(perfil, ...)` (app). `mi_rol()` y `perfil.rol` son solo el puesto principal.
+- Correr `34_varios_puestos.sql` después del 33 y antes de publicar la app. No hay que volver a publicar funciones.
+Pruebas: 29_casos_varios_puestos (28), e2e/puestos.smoke.mjs (12).

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { supabase, mensajeError } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
+import { tieneRol } from '../lib/permisos';
 import { useCarga } from '../lib/datos';
 import { pct, pesos } from '../lib/format';
 import { pesosCortos } from '../lib/rendimiento';
@@ -82,7 +83,7 @@ export function AvanceMetas({ v }: { v: AvanceVendedor }) {
 /** Dirección: avance de todos; solo gerente_comercial captura las metas (regla 2026-12-09). */
 export function MetasEquipo({ vendedor }: { vendedor: string }) {
   const { perfil } = useAuth();
-  const gerente = perfil?.rol === 'gerente_comercial';
+  const gerente = tieneRol(perfil, 'gerente_comercial');
   const { datos, recargar } = useCarga(async () => {
     const { data, error } = await supabase.rpc('avance_metas', { p_vendedor: vendedor || null, p_fecha: null });
     if (error) throw new Error(mensajeError(error));

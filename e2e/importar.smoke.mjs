@@ -105,11 +105,14 @@ async function sesion(page, rol) {
   ok(true, 'Prospecto sin RFC: al elegir factura se piden ahí sus datos fiscales');
   await page.locator('input[list="metodos"]').fill('PPD Pago en parcialidades o diferido');
   await page.getByRole('button', { name: 'Remisión (sin IVA)' }).click();
-  ok(await page.getByTestId('remision-contado').count() === 1 && await page.getByLabel(/Pago a 15 días/).count() === 0, 'Remisión: queda «Contado», no hereda «parciales» de la factura');
+  ok(await page.getByTestId('remision-contado').count() === 1 && await page.getByLabel(/Pago a 15 días/).count() === 1, 'Remisión: queda «Contado», no hereda «parciales» de la factura y ofrece pago a 15 días');
+  await page.getByLabel(/Pago a 15 días/).check();
   await page.screenshot({ path: `${OUT}/I4_remision.png` });
   await page.getByRole('button', { name: 'Guardar solicitud' }).click(); await page.waitForTimeout(400);
   const s = log.find((x) => x.t === 'crear_solicitud');
   ok(s && s.b.p_tipo === 'remision' && s.b.p_metodo_pago === 'Contado' && s.b.p_con_credito === false, 'La remisión se guarda de contado');
+  const p15 = log.find((x) => x.t === 'pedir_pago_15_dias');
+  ok(p15 && p15.b.p_si === true, 'Cliente sin RFC: la remisión pide pago a 15 días sin datos fiscales');
   await page.getByRole('button', { name: /Volver|Cerrar|×/ }).first().click().catch(() => {});
   await page.close();
 }

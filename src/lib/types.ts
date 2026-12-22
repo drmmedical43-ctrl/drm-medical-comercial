@@ -12,6 +12,12 @@ export interface Cliente {
   compras_previas?: number | null; monto_facturado_previo?: number | null;
 }
 
+/** Petición para pasar entre clientes y prospectos (script 36). La confirma gerente_comercial o el director. */
+export interface CambioTipoCliente {
+  id: number; cliente_id: number; a_prospecto: boolean; motivo: string; estado: 'pendiente' | 'aprobado' | 'rechazado' | 'retirado' | 'sin_efecto';
+  solicitado_por: string | null; solicitado_en: string; resuelto_por: string | null; resuelto_en: string | null; nota: string | null;
+}
+
 export interface Producto {
   codigo: number; nombre: string; precio_lista: number; venta_usd_ref: number | null;
   descuento_distribuidores_pct: number | null; stock: number; stock_minimo: number; activo: boolean; actualizado_en: string;

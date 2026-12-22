@@ -232,3 +232,14 @@ Pruebas: 29_casos_varios_puestos (28), e2e/puestos.smoke.mjs (12).
 - «+ Agregar segunda forma de pago» al crear la solicitud o al cambiar el pago. En venta directa de contado se puede poner cuánto se paga con la segunda (opcional) y la app calcula el resto. En crédito y cirugía se guardan las dos formas sin importe.
 - Cobranza ve las dos formas, y «pago modificado» con fecha, en su Flujo de trabajo.
 - Correr `35_cambiar_pago_dos_formas.sql` después del 34, **antes** de publicar la app.
+
+## Ajuste: pasar entre prospectos y clientes con confirmación del gerente (script 36)
+- Clientes › abrir la ficha › «Editar datos»: arriba dice en qué lista está y trae «⇄ Pasar a prospectos» o «⇄ Pasar a clientes». Pide un motivo.
+- **Vendedora:** queda como petición, en los dos sentidos. El cliente no se mueve hasta que gerente_comercial o el director lo confirma. Puede retirarla, y si no se acepta ve por qué.
+- **gerente_comercial y director:** la confirman en Flujo de trabajo o en Clientes; «No aceptar» pide decir por qué. Al gerente le sale también en su checklist. Si ellos mismos hacen el cambio en «Editar datos», se aplica al momento.
+- Un cliente con pedidos autorizados, rentas, cuentas por cobrar o saldo a favor no regresa a prospectos.
+- Sigue igual: al confirmarse un pedido, el prospecto pasa solo a clientes; si había una petición pendiente, se cierra.
+- «Ya era cliente» solo se puede marcar al dar de alta (10 minutos, antes 1 día), para que no se use en lugar de esta confirmación.
+- Todo queda en bitácora («cambio_tipo_cliente»).
+- Correr `36_pasar_prospecto_cliente.sql` después del 35, **antes** de publicar la app.
+Pruebas: 32_casos_prospecto_cliente (28), e2e/prospecto-cliente.smoke.mjs (12).

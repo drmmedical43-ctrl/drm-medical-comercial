@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
-import type { Cliente, Perfil, Producto } from './types';
+import type { CambioTipoCliente, Cliente, Perfil, Producto } from './types';
 
 /** Hook genérico para cargar datos con recarga manual. */
 export function useCarga<T>(fn: () => Promise<T>, deps: unknown[] = []) {
@@ -30,4 +30,7 @@ export const cargarProductos = (incluirInactivos = false) => {
   return q<Producto[]>(x);
 };
 export const cargarClientes = () => q<Cliente[]>(supabase.from('clientes').select('*').order('nombre'));
+/** Peticiones para pasar entre clientes y prospectos, de la más nueva a la más vieja. Si falta correr el script 36, la lista va vacía. */
+export const cargarCambiosTipo = async (): Promise<CambioTipoCliente[]> =>
+  ((await supabase.from('cliente_cambios_tipo').select('*').order('id', { ascending: false })).data ?? []) as CambioTipoCliente[];
 export const cargarPerfiles = () => q<Perfil[]>(supabase.from('perfiles').select('*').order('nombre'));

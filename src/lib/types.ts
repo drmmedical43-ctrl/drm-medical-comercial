@@ -1,6 +1,9 @@
 export type Rol = 'director' | 'gerente_comercial' | 'vendedor' | 'almacen' | 'entrega' | 'cobranza';
 
-export interface Perfil { id: string; nombre: string; usuario: string | null; rol: Rol | null; activo: boolean; creado_en: string }
+export interface Perfil { id: string; nombre: string; usuario: string | null; rol: Rol | null; activo: boolean; creado_en: string;
+  /** Puestos adicionales y todos juntos (script 34). `rol` es el puesto principal. */
+  roles_extra?: Rol[]; puestos?: Rol[];
+}
 
 export type TipoPersona = 'PF' | 'PM';
 export interface Cliente {

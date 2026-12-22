@@ -3,7 +3,7 @@ import { supabase, mensajeError } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { q, useCarga } from '../lib/datos';
 import { ESTADO_CRED, ESTADO_SOL, FLUJO_TXT, fecha, fechaHora, pesos } from '../lib/format';
-import { decideCredito, esDireccion } from '../lib/permisos';
+import { decideCredito, esDireccion, tieneRol } from '../lib/permisos';
 import type { Cliente, Credito, DocumentoVenta, Envio, Solicitud, SolicitudItem } from '../lib/types';
 import Modal from './Modal';
 import CompartirDocumento from './DocumentoFormal';
@@ -15,9 +15,10 @@ import { motivoFalta, type FaltaStock } from './PedidosSinStock';
 /** Detalle de una solicitud con las acciones que la base permite a cada puesto. */
 export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerrar: (cambio: boolean) => void }) {
   const { perfil } = useAuth();
-  const rol = perfil?.rol;
-  const dir = esDireccion(rol);
-  const almacen = rol === 'almacen' || dir;
+  const dir = esDireccion(perfil);
+  const cobranza = tieneRol(perfil, 'cobranza');
+  const director = tieneRol(perfil, 'director');
+  const almacen = tieneRol(perfil, 'almacen') || dir;
   const [msg, setMsg] = useState(''); const [error, setError] = useState('');
   const [cambio, setCambio] = useState(false);
   const [trabajando, setTrabajando] = useState(false);
@@ -51,7 +52,7 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
     ['Sacó de almacén', quien(envio?.enviado_por), envio?.enviado_en], ['Entregó', quien(envio?.entregado_por), envio?.entregado_en],
   ];
   const cirugia = s.flujo === 'cirugia_programada';
-  const revisaDocs = rol === 'cobranza' || dir;
+  const revisaDocs = cobranza || dir;
   const esVendedora = s.vendedor_id === perfil?.id;
   const docsPendientes = !!s.docs_pedidos_en && !s.docs_listos_en;
   const docsPorRevisar = !!s.docs_pedidos_en && !s.docs_revisados_en;
@@ -205,16 +206,16 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
             <button className="btn peligro" disabled={trabajando || !motivo.trim()} onClick={() => accion('cancelar_solicitud', { p_id: s.id, p_motivo: motivo }, 'Solicitud cancelada.')}>Cancelar solicitud</button>
           </>
         )}
-        {s.estado === 'cancelada' && rol === 'director' && (
+        {s.estado === 'cancelada' && director && (
           <>
             <input className="caja" style={{ maxWidth: 260 }} aria-label="Nota para eliminar" placeholder="Nota: por qué se elimina (p. ej. prueba)" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
             <button className="btn peligro" disabled={trabajando || !motivo.trim()} onClick={eliminar}>🗑 Eliminar solicitud</button>
           </>
         )}
-        {s.estado === 'pendiente' && !credito && (rol === 'cobranza' || rol === 'director') && (
+        {s.estado === 'pendiente' && !credito && (cobranza || director) && (
           <button className="btn" disabled={trabajando} onClick={() => accion('aceptar_pedido', { p_id: s.id, p_nota: null }, `Pedido aceptado: ${s.tipo === 'factura' ? 'factura' : 'remisión'} ${s.folio} generada; pasa a almacén.`)}>💵 Aceptar pedido (pago recibido)</button>
         )}
-        {s.estado === 'pendiente' && !credito && rol === 'gerente_comercial' && <span className="muted">De contado: lo acepta Cobranza al recibir el pago.</span>}
+        {s.estado === 'pendiente' && !credito && dir && !cobranza && !director && <span className="muted">De contado: lo acepta Cobranza al recibir el pago.</span>}
         {s.estado === 'pendiente' && credito && dir && (
           <button className="btn" disabled={trabajando} onClick={() => accion('autorizar_solicitud', { p_id: s.id }, cirugia ? 'Autorizada: lista para surtir. La factura saldrá con la A8.' : `Autorizada: ${s.tipo === 'factura' ? 'factura' : 'remisión'} ${s.folio} generada.`)}>Autorizar</button>
         )}
@@ -230,13 +231,13 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
         {s.estado === 'entregada' && cirugia && almacen && (
           <button className="btn" disabled={trabajando} onClick={() => accion('registrar_consumo', { p_id: s.id, p_renglones: items.map((i) => ({ solicitud_item_id: i.id, consumida: num(i.id, 'consumida', i.cantidad_surtida), buen_estado: num(i.id, 'buen', 0), danada: num(i.id, 'danada', 0) })) }, 'Consumo registrado; lo devuelto en buen estado ya reingresó al stock.')}>Registrar consumo y devolución</button>
         )}
-        {s.estado === 'consumo_registrado' && credito && decideCredito(rol) && (
+        {s.estado === 'consumo_registrado' && credito && decideCredito(perfil) && (
           <>
             <input className="caja" style={{ maxWidth: 240 }} placeholder="Motivo para «Re-utilizar»" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
             <button className="btn sec" disabled={trabajando || !motivo.trim()} onClick={() => accion('reutilizar', { p_solicitud: s.id, p_motivo: motivo }, '«Re-utilizar» registrado: el consumo real quedó autorizado. Ya puedes generar la A8.')}>Re-utilizar</button>
           </>
         )}
-        {s.estado === 'consumo_registrado' && (dir || rol === 'cobranza') && (
+        {s.estado === 'consumo_registrado' && (dir || cobranza) && (
           <button className="btn marino" disabled={trabajando} onClick={() => accion('generar_a8', { p_id: s.id }, 'Factura A8 generada solo por lo consumido.')}>Generar factura A8</button>
         )}
       </div>

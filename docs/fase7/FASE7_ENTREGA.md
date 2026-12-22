@@ -211,6 +211,15 @@ Pruebas: 19_casos_importar_stock (13), e2e/stock.smoke.mjs (8), vitest importarS
 - Es solo informativo: no toca existencias del catálogo, ni ventas, cobranza o rendimiento.
 - Correr `33_historial_previo_cliente.sql` después del 32.
 
+## Ajuste: varios puestos por usuario (script 34)
+- Usuarios › «+ Nuevo usuario» o «Editar»: un **puesto principal** y, en «También cubre», los demás que cubra la persona. La lista y el menú muestran todos.
+- La persona ve las secciones y tiene los permisos de todos sus puestos, una sola checklist con los puntos de todos, y los avisos de cada uno. La app abre en la pantalla del puesto principal. Si uno es de dirección, ese queda como principal.
+- Se mantienen las reglas: solo el director da o modifica puestos de dirección (también como adicionales), nadie cambia los suyos, y cada cambio pide motivo y queda en bitácora con todos los puestos.
+- Quien tiene Ventas y Cobranza puede aceptar pedidos que esa misma persona vendió.
+- Para programar: los permisos se revisan con `tiene_rol(...)` (base) y `tieneRol(perfil, ...)` (app). `mi_rol()` y `perfil.rol` son solo el puesto principal.
+- Correr `34_varios_puestos.sql` después del 33 y antes de publicar la app. No hay que volver a publicar funciones.
+Pruebas: 29_casos_varios_puestos (28), e2e/puestos.smoke.mjs (12).
+
 ## Ajuste: remisión de contado con pago a 15 días, sin datos fiscales
 - En «Nueva solicitud», la remisión también muestra «Pago a 15 días». No pide RFC, dirección fiscal ni papelería. La factura los sigue pidiendo.
 - Cobranza (o el director) la acepta en Flujo de trabajo con «🗓 Aceptar con pago a 15 días»: pasa a almacén y nace su cuenta a 15 días, que corre desde la entrega.

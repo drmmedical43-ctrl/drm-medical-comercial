@@ -1,4 +1,4 @@
--- Cambiar la forma de pago y dos formas de pago (script 35). Correr después de 29_casos_remision_15_dias.sql.
+-- Cambiar la forma de pago y dos formas de pago (script 35). Correr después de 30_casos_remision_15_dias.sql.
 \set QUIET on
 \pset footer off
 \echo '================ Cambiar forma de pago y dos formas ================'

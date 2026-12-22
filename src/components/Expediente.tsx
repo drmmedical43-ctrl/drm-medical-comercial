@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { supabase, mensajeError } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
+import { tieneRol } from '../lib/permisos';
 import { useCarga, q } from '../lib/datos';
 import { DOC_TXT, fecha } from '../lib/format';
 import { prepararArchivo } from '../lib/imagen';
@@ -18,7 +19,7 @@ const REQUERIDOS: Record<'PF' | 'PM', TipoDocumento[]> = {
  */
 export default function Expediente({ cliente }: { cliente: Cliente }) {
   const { perfil } = useAuth();
-  const veArchivos = perfil?.rol === 'director' || perfil?.rol === 'gerente_comercial' || perfil?.rol === 'cobranza';
+  const veArchivos = tieneRol(perfil, 'director', 'gerente_comercial', 'cobranza');
   const [subiendo, setSubiendo] = useState<TipoDocumento | null>(null);
   const [msg, setMsg] = useState(''); const [error, setError] = useState('');
 

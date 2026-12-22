@@ -1,4 +1,4 @@
--- Remisión de contado con pago a 15 días, sin datos fiscales (no lleva script nuevo: usa el 27). Correr después de 28_casos_historial_previo.sql.
+-- Remisión de contado con pago a 15 días, sin datos fiscales (no lleva script nuevo: usa el 27). Correr después de 29_casos_varios_puestos.sql.
 \set QUIET on
 \pset footer off
 \echo '================ Remisión a 15 días sin datos fiscales ================'

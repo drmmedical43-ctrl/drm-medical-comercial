@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { supabase, mensajeError } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
+import { tieneRol } from '../lib/permisos';
 import { cargarClientes, cargarProductos, q, useCarga } from '../lib/datos';
 import { ESTADO_SOL, FLUJO_TXT, fecha, pesos } from '../lib/format';
 import { totales } from '../lib/calculos';
@@ -41,7 +42,7 @@ export function ListaSolicitudes({ soloCirugia }: { soloCirugia?: boolean }) {
   let filas = base.datos.sols.filter((s) => (!filtro || s.estado === filtro) &&
     (!busca || s.folio.toLowerCase().includes(busca.toLowerCase()) || nombre(s.cliente_id).toLowerCase().includes(busca.toLowerCase())));
   if (soloCirugia) filas = [...filas].sort((a, b) => (a.fecha_procedimiento ?? '').localeCompare(b.fecha_procedimiento ?? ''));
-  const puedeCrear = perfil?.rol && ['vendedor', 'director', 'gerente_comercial'].includes(perfil.rol);
+  const puedeCrear = tieneRol(perfil, 'vendedor', 'director', 'gerente_comercial');
 
   return (
     <div>

@@ -1,4 +1,12 @@
-import type { Rol } from './types';
+import type { Perfil, Rol } from './types';
+
+type ConPuestos = Pick<Perfil, 'rol' | 'puestos'> | null | undefined;
+
+/** Todos los puestos de la persona, el principal primero. */
+export const puestosDe = (p: ConPuestos): Rol[] => (p?.puestos?.length ? p.puestos : p?.rol ? [p.rol] : []);
+
+/** ¿Tiene alguno de estos puestos? Igual que tiene_rol() en la base: cuentan el principal y los adicionales. */
+export const tieneRol = (p: ConPuestos, ...roles: Rol[]) => puestosDe(p).some((r) => roles.includes(r));
 
 export interface ItemMenu { ruta: string; texto: string; icono: string; roles: Rol[]; fase?: number }
 
@@ -22,15 +30,16 @@ export const MENU: ItemMenu[] = [
   { ruta: '/usuarios', texto: 'Usuarios', icono: '👥', roles: DIR },
 ];
 
-export const menuPara = (rol: Rol): ItemMenu[] => MENU.filter((m) => m.roles.includes(rol));
+/** Suma las secciones de todos los puestos de la persona. */
+export const menuPara = (p: ConPuestos): ItemMenu[] => MENU.filter((m) => tieneRol(p, ...m.roles));
 
-/** Cada puesto abre en su pantalla de trabajo; si su checklist del día tiene puntos sin marcar, abre primero en la checklist. */
+/** Cada puesto principal abre en su pantalla de trabajo; si su checklist del día tiene puntos sin marcar, abre primero en la checklist. */
 export const INICIO: Record<Rol, string> = {
   vendedor: '/rendimiento', director: '/rendimiento', gerente_comercial: '/rendimiento',
   almacen: '/almacen', entrega: '/envios', cobranza: '/cobranza',
 };
 
 /** Deciden créditos, dan la autorización especial (R3), restructuran y usan «Re-utilizar». gerente_comercial no. */
-export const decideCredito = (rol?: Rol | null) => rol === 'director' || rol === 'cobranza';
+export const decideCredito = (p: ConPuestos) => tieneRol(p, 'director', 'cobranza');
 
-export const esDireccion = (rol?: Rol | null) => rol === 'director' || rol === 'gerente_comercial';
+export const esDireccion = (p: ConPuestos) => tieneRol(p, 'director', 'gerente_comercial');

@@ -3,7 +3,7 @@ import { supabase, mensajeError } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { cargarProductos, q, useCarga } from '../lib/datos';
 import { pesos } from '../lib/format';
-import { esDireccion } from '../lib/permisos';
+import { esDireccion, tieneRol } from '../lib/permisos';
 import { compararCatalogo, leerCatalogo, type Comparacion } from '../lib/importarCatalogo';
 import { leerHojas } from '../lib/leerExcel';
 import { leerStock, type FilaStock } from '../lib/importarStock';
@@ -19,8 +19,8 @@ interface EnCeroT { codigo: number; nombre: string }
 
 export default function Catalogo() {
   const { perfil } = useAuth();
-  const dir = esDireccion(perfil?.rol);
-  const puedeStock = dir || perfil?.rol === 'almacen';
+  const dir = esDireccion(perfil);
+  const puedeStock = dir || tieneRol(perfil, 'almacen');
   // Solo dirección consulta costos (la tabla producto_costos ni se pide para otros puestos).
   const [tc, setTc] = useState<TipoCambio | null>(null);
   useEffect(() => { cargarTipoCambio().then(setTc).catch(() => setTc(null)); }, []);

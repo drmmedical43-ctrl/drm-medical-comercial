@@ -1,13 +1,18 @@
 import { useState } from 'react';
 import { supabase, mensajeError } from '../lib/supabase';
 import { validaCliente, validaRFC } from '../lib/rfc';
-import type { Cliente, TipoPersona } from '../lib/types';
+import type { CambioTipoCliente, Cliente, TipoPersona } from '../lib/types';
+import CambiarTipoCliente from './CambiarTipoCliente';
 
 /**
  * Alta / edición de cliente. Regla RFC 2026-12-08: RFC y dirección fiscal solo son
  * obligatorios para factura o financiamiento; un cliente de contado se registra sin ellos.
  */
-export default function ClienteForm({ inicial, onGuardado, onCancelar }: { inicial?: Cliente; onGuardado: (c: Cliente) => void; onCancelar: () => void }) {
+export default function ClienteForm({ inicial, cambios, onCambioTipo, onGuardado, onCancelar }: {
+  inicial?: Cliente; onGuardado: (c: Cliente) => void; onCancelar: () => void;
+  /** Peticiones de este cliente para pasar entre clientes y prospectos, y qué hacer cuando se pide o se aplica una. */
+  cambios?: CambioTipoCliente[]; onCambioTipo?: (k: CambioTipoCliente) => void;
+}) {
   const [f, setF] = useState({
     nombre: inicial?.nombre ?? '', tipo_persona: (inicial?.tipo_persona ?? '') as TipoPersona | '', telefono: inicial?.telefono ?? '',
     correo: inicial?.correo ?? '', direccion: inicial?.direccion ?? '', rfc: inicial?.rfc ?? '', direccion_fiscal: inicial?.direccion_fiscal ?? '',
@@ -73,6 +78,7 @@ export default function ClienteForm({ inicial, onGuardado, onCancelar }: { inici
   const rfcMal = f.rfc.length >= 12 && !validaRFC(f.rfc);
   return (
     <form onSubmit={guardar}>
+      {inicial && onCambioTipo && <CambiarTipoCliente c={inicial} cambios={cambios ?? []} onCambio={onCambioTipo} />}
       {!inicial && (
         <div className="campo" style={{ marginBottom: 12 }}>
           <label>¿Es cliente nuevo o ya era cliente? *</label>

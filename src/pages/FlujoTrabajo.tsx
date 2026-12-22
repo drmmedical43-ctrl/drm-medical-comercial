@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { supabase, mensajeError } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { decideCredito, esDireccion, tieneRol } from '../lib/permisos';
-import { q, useCarga } from '../lib/datos';
+import { cargarCambiosTipo, q, useCarga } from '../lib/datos';
 import { ESTADO_CRED, fecha, fechaHora, pesos } from '../lib/format';
 import { nivelCredito, PLAZO } from '../lib/credito';
 import type { Cliente, Cotizacion, Credito, Perfil, Solicitud, SolicitudItem } from '../lib/types';
 import { formasPago } from '../lib/pago';
+import CambiosPorConfirmar from '../components/CambiosPorConfirmar';
 import DetalleSolicitud from '../components/DetalleSolicitud';
 import PedidosSinStock, { type FaltaStock } from '../components/PedidosSinStock';
 
@@ -45,7 +46,7 @@ export default function FlujoTrabajo() {
     let docsQ = supabase.from('solicitudes').select('*').not('docs_pedidos_en', 'is', null).not('estado', 'in', '(cancelada,cerrada)');
     docsQ = esVend ? docsQ.eq('vendedor_id', perfil!.id).is('docs_listos_en', null) : docsQ.is('docs_revisados_en', null);
     const sinStockP = supabase.rpc('pedidos_sin_stock').then(({ data }) => (Array.isArray(data) ? data : []) as FaltaStock[]);
-    const [creditos, pendientes, vencidas, cots, clientes, perfiles, docsPedidos, sinStock] = await Promise.all([
+    const [creditos, pendientes, vencidas, cots, clientes, perfiles, docsPedidos, sinStock, cambios] = await Promise.all([
       q<Credito[]>(supabase.from('creditos').select('*').order('id', { ascending: false })),
       q<Solicitud[]>(solQ.order('creado_en')),
       vende ? q<Solicitud[]>(supabase.from('solicitudes').select('*').eq('vendedor_id', perfil!.id).eq('estado', 'cancelada')
@@ -55,6 +56,7 @@ export default function FlujoTrabajo() {
       q<Pick<Perfil, 'id' | 'nombre' | 'usuario'>[]>(supabase.from('perfiles').select('id, nombre, usuario')),
       q<Solicitud[]>(docsQ.order('docs_pedidos_en')),
       sinStockP,
+      dir ? cargarCambiosTipo() : Promise.resolve([]),
     ]);
     const conCredito = new Set(creditos.map((c) => c.solicitud_id));
     const avisos = vende ? creditos.filter(visibleEnFlujo) : [];
@@ -63,16 +65,17 @@ export default function FlujoTrabajo() {
       contado: pendientes.filter((s) => !conCredito.has(s.id)),
       porAutorizar: pendientes.filter((s) => { const cr = creditos.find((c) => c.solicitud_id === s.id); return cr && (cr.estado === 'aceptado' || (cr.estado === 'aceptado_monto_menor' && cr.ajuste_en)); }),
       enRevision: creditos.filter((c) => c.estado === 'en_revision'),
-      vencidas, cots, clientes, perfiles, docsPedidos, sinStock,
+      vencidas, cots, clientes, perfiles, docsPedidos, sinStock, cambios: cambios.filter((k) => k.estado === 'pendiente'),
       avisos: avisos.map((cr) => ({ cr, s: solsAviso.find((s) => s.id === cr.solicitud_id), cliente: clientes.find((c) => c.id === cr.cliente_id) }))
         .filter((x) => x.s) as { cr: Credito; s: Solicitud; cliente?: Cliente }[],
     };
   });
   const [ver, setVer] = useState<number | null>(null);
+  const [msg, setMsg] = useState('');
   if (!datos) return <div className="cargando">Cargando…</div>;
   const cli = (id: number) => datos.clientes.find((c) => c.id === id);
   const quien = (id: string | null) => { const p = datos.perfiles.find((x) => x.id === id); return p ? (p.nombre || p.usuario) : '—'; };
-  const nada = !datos.contado.length && !datos.vencidas.length && !datos.cots.length && !datos.avisos.length && !(dir || acepta ? datos.enRevision.length : 0) && !(dir ? datos.porAutorizar.length : 0) && !datos.docsPedidos.length && !datos.sinStock.length;
+  const nada = !datos.contado.length && !datos.vencidas.length && !datos.cots.length && !datos.avisos.length && !(dir || acepta ? datos.enRevision.length : 0) && !(dir ? datos.porAutorizar.length : 0) && !datos.docsPedidos.length && !datos.sinStock.length && !datos.cambios.length;
 
   return (
     <div>
@@ -80,7 +83,10 @@ export default function FlujoTrabajo() {
       <p className="muted">{esVend ? 'Tus cotizaciones y pedidos pendientes de confirmar, y las respuestas de Cobranza que necesitan algo de ti.'
         : !dir ? 'Pedidos de contado por aceptar al recibir el pago y créditos por revisar.'
         : 'Todo lo pendiente de confirmar: cotizaciones, pedidos de contado, créditos y financiados por autorizar.'}</p>
+      {msg && <div className="exito">{msg}</div>}
       {nada && <div className="tarjeta muted">Nada pendiente. 🎉</div>}
+
+      {dir && <CambiosPorConfirmar cambios={datos.cambios} clientes={datos.clientes} perfiles={datos.perfiles} onListo={(m) => { setMsg(m); recargar(); }} />}
 
       {datos.sinStock.length > 0 && (
         <section data-testid="flujo-sin-stock">

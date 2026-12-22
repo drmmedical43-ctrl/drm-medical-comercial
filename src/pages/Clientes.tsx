@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { supabase, mensajeError } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
-import { cargarClientes, cargarPerfiles, useCarga } from '../lib/datos';
+import { cargarCambiosTipo, cargarClientes, cargarPerfiles, useCarga } from '../lib/datos';
 import { esDireccion, tieneRol } from '../lib/permisos';
 import { puedeFacturar } from '../lib/rfc';
-import type { Cliente, Perfil } from '../lib/types';
+import type { CambioTipoCliente, Cliente, Perfil } from '../lib/types';
 import Modal from '../components/Modal';
 import ClienteForm from '../components/ClienteForm';
+import CambiosPorConfirmar from '../components/CambiosPorConfirmar';
 import Expediente from '../components/Expediente';
 import ImportarExcel from '../components/ImportarExcel';
 import { COLUMNAS_CLIENTES } from '../lib/importarTablas';
@@ -16,9 +17,9 @@ export default function Clientes() {
   const { perfil } = useAuth();
   const dir = esDireccion(perfil);
   const puedeEditar = dir || tieneRol(perfil, 'vendedor');
-  const { datos, cargando, recargar } = useCarga(async () => {
-    const [clientes, perfiles] = await Promise.all([cargarClientes(), cargarPerfiles()]);
-    return { clientes, perfiles };
+  const { datos, error, recargar } = useCarga(async () => {
+    const [clientes, perfiles, cambios] = await Promise.all([cargarClientes(), cargarPerfiles(), puedeEditar ? cargarCambiosTipo() : Promise.resolve([])]);
+    return { clientes, perfiles, cambios };
   });
   const [busca, setBusca] = useState('');
   const [editar, setEditar] = useState<Cliente | 'nuevo' | null>(null);
@@ -34,8 +35,21 @@ export default function Clientes() {
     return datos.clientes.filter((c) => (c.prospecto ?? false) === verProspectos).filter((c) => !t || c.nombre.toLowerCase().includes(t) || (c.rfc ?? '').toLowerCase().includes(t) || c.telefono.includes(t));
   }, [datos, busca, verProspectos]);
 
-  if (cargando || !datos) return <div className="cargando">Cargando clientes…</div>;
+  if (error && !datos) return <div className="errores">No se pudieron cargar los clientes: {error}</div>;
+  // Al recargar se conserva lo que ya estaba en pantalla (una ventana abierta no pierde lo escrito).
+  if (!datos) return <div className="cargando">Cargando clientes…</div>;
   const vendedor = (id: string | null) => datos.perfiles.find((p) => p.id === id);
+
+  const pendiente = (c: Cliente) => datos.cambios.find((k) => k.cliente_id === c.id && k.estado === 'pendiente');
+
+  /** Se pidió, se retiró o (dirección) ya se aplicó el cambio desde «Editar datos». */
+  function cambioTipo(c: Cliente, k: CambioTipoCliente) {
+    if (k.estado === 'aprobado') {
+      const nuevo = { ...c, prospecto: k.a_prospecto };
+      setEditar(nuevo); setDetalle(nuevo); setVerProspectos(k.a_prospecto);
+    }
+    recargar();
+  }
 
   async function reasignar(c: Cliente, vendedor_id: string) {
     const { error } = await supabase.from('clientes').update({ vendedor_id }).eq('id', c.id);
@@ -58,13 +72,14 @@ export default function Clientes() {
       )}</div>
       {msg && <div className="exito">{msg}</div>}
       {dir && <ClientesDeBajas clientes={datos.clientes} perfiles={datos.perfiles} onListo={(m) => { setMsg(m); recargar(); }} />}
+      {dir && <CambiosPorConfirmar cambios={datos.cambios} clientes={datos.clientes} perfiles={datos.perfiles} onListo={(m) => { setMsg(m); recargar(); }} />}
       {veProspectos && (
         <div className="segmentos" style={{ marginBottom: 8 }}>
           <button className={!verProspectos ? 'activo' : ''} onClick={() => setVerProspectos(false)}>Clientes ({datos.clientes.filter((c) => !c.prospecto).length})</button>
           <button className={verProspectos ? 'activo' : ''} onClick={() => setVerProspectos(true)}>Prospectos ({datos.clientes.filter((c) => c.prospecto).length})</button>
         </div>
       )}
-      {verProspectos && <p className="muted">Prospectos: clientes con cotización que aún no tienen un pedido confirmado. Pasan a Clientes cuando Cobranza acepta su pedido de contado o se autoriza uno financiado.</p>}
+      {verProspectos && <p className="muted">Prospectos: clientes con cotización que aún no tienen un pedido confirmado. Pasan a Clientes cuando Cobranza acepta su pedido de contado o se autoriza uno financiado. Si ya era cliente, en «Editar datos» está «Pasar a clientes» (lo confirma el gerente).</p>}
       <div className="tarjeta"><input className="caja" placeholder="Buscar por nombre, RFC o teléfono…" value={busca} onChange={(e) => setBusca(e.target.value)} /></div>
       <div className="tarjeta tabla-caja">
         <table className="tabla">
@@ -75,7 +90,8 @@ export default function Clientes() {
               const v = vendedor(c.vendedor_id);
               return (
                 <tr key={c.id} className="clic" onClick={() => { setMsg(''); setDetalle(c); }}>
-                  <td><b>{c.nombre}</b>{c.tipo_persona && <span className="muted"> · {c.tipo_persona}</span>}</td>
+                  <td><b>{c.nombre}</b>{c.tipo_persona && <span className="muted"> · {c.tipo_persona}</span>}
+                    {pendiente(c) && <span className="etiqueta en_espera" style={{ marginLeft: 6 }}>Por pasar a {pendiente(c)!.a_prospecto ? 'prospectos' : 'clientes'}</span>}</td>
                   <td>{c.rfc ?? <span className="muted">sin RFC</span>}</td><td>{c.telefono}</td>
                   <td>{puedeFacturar(c) ? <span className="etiqueta factura">Factura o remisión</span> : <span className="etiqueta remision">Solo remisión (contado)</span>}</td>
                   {dir && <td>{v?.nombre || v?.usuario || '—'} {v && !v.activo && <span className="etiqueta cancelada">baja</span>}</td>}
@@ -96,7 +112,8 @@ export default function Clientes() {
             <div><div className="muted">Dirección fiscal</div>{detalle.direccion_fiscal ?? '—'}</div>
             <div><div className="muted">Correo</div>{detalle.correo ?? '—'}</div>
             <div><div className="muted">Tipo de persona</div>{detalle.tipo_persona ?? 'Sin definir'}</div>
-            {(detalle.compras_previas != null || detalle.monto_facturado_previo != null) && (
+            <div><div className="muted">Está en</div>{detalle.prospecto ? 'Prospectos' : 'Clientes'}{pendiente(detalle) && <span className="etiqueta en_espera" style={{ marginLeft: 6 }}>Por confirmar: pasar a {pendiente(detalle)!.a_prospecto ? 'prospectos' : 'clientes'}</span>}</div>
+            {!detalle.prospecto && (detalle.compras_previas != null || detalle.monto_facturado_previo != null) && (
               <div data-testid="historial-previo"><div className="muted">Antes de la app</div>
                 <b>{detalle.compras_previas ?? '—'} compra(s)</b> · facturado {detalle.monto_facturado_previo != null ? pesos(detalle.monto_facturado_previo) : '—'}</div>
             )}
@@ -122,7 +139,8 @@ export default function Clientes() {
       {/* Va después de la ficha: las ventanas comparten z-index y queda enfrente la última que se dibuja. */}
       {editar && (
         <Modal titulo={editar === 'nuevo' ? 'Nuevo cliente' : 'Editar cliente'} onCerrar={() => setEditar(null)}>
-          <ClienteForm inicial={editar === 'nuevo' ? undefined : editar} onCancelar={() => setEditar(null)}
+          <ClienteForm inicial={editar === 'nuevo' ? undefined : editar} cambios={editar === 'nuevo' ? undefined : datos.cambios.filter((k) => k.cliente_id === editar.id)}
+            onCambioTipo={editar === 'nuevo' ? undefined : (k) => cambioTipo(editar, k)} onCancelar={() => setEditar(null)}
             onGuardado={(c) => { setDetalle(editar === 'nuevo' ? null : c); setEditar(null); recargar(); setMsg('Cliente guardado.'); }} />
         </Modal>
       )}

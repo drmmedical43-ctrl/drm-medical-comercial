@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
-import { menuPara } from '../lib/permisos';
+import { menuPara, puestosDe } from '../lib/permisos';
 import { ROL_TXT, fechaHora } from '../lib/format';
 import { supabase, mensajeError } from '../lib/supabase';
 import { q, useCarga } from '../lib/datos';
@@ -14,7 +14,7 @@ export default function Layout() {
   const [passMsg, setPassMsg] = useState('');
   const loc = useLocation();
   if (!perfil?.rol) return null;
-  const menu = menuPara(perfil.rol);
+  const menu = menuPara(perfil);
   const actual = menu.find((m) => loc.pathname.startsWith(m.ruta));
 
   return (
@@ -30,7 +30,7 @@ export default function Layout() {
         </nav>
         <div className="pie">
           <div><b>{perfil.nombre || perfil.usuario}</b></div>
-          <div style={{ opacity: .8 }}>{ROL_TXT[perfil.rol]}</div>
+          <div style={{ opacity: .8 }}>{puestosDe(perfil).map((r) => ROL_TXT[r]).join(' · ')}</div>
           <button className="btn sec chico" onClick={() => setCambiarPass(true)}>Cambiar contraseña</button>
           <button className="btn sec chico" onClick={salir}>Cerrar sesión</button>
         </div>

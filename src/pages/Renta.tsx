@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { supabase, mensajeError } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
-import { esDireccion } from '../lib/permisos';
+import { esDireccion, tieneRol } from '../lib/permisos';
 import { cargarClientes, q, useCarga } from '../lib/datos';
 import { fecha, fechaHora, pesos } from '../lib/format';
 import { prepararArchivo } from '../lib/imagen';
@@ -26,10 +26,9 @@ const ESTADO_EQUIPO: Record<string, { t: string; c: string }> = {
 /** Renta de equipo (torre Stryker): calendario por equipo, alta, salida y regreso con foto y revisión de componentes. */
 export default function Renta() {
   const { perfil } = useAuth();
-  const rol = perfil?.rol;
-  const dir = esDireccion(rol);
-  const registra = rol === 'vendedor' || dir;
-  const mueve = rol === 'almacen' || rol === 'entrega' || rol === 'director';
+  const dir = esDireccion(perfil);
+  const registra = tieneRol(perfil, 'vendedor') || dir;
+  const mueve = tieneRol(perfil, 'almacen', 'entrega', 'director');
   const [tab, setTab] = useState<'rentas' | 'equipos'>('rentas');
   const [equipoSel, setEquipoSel] = useState<number | null>(null);
   const [nueva, setNueva] = useState(false);
@@ -74,7 +73,7 @@ export default function Renta() {
       {msg && <div className="exito">{msg}</div>}
       {error && <div className="errores">{error}</div>}
 
-      {tab === 'equipos' && dir ? <Equipos equipos={datos.equipos} componentes={datos.componentes} onCambio={recargar} esDirector={rol === 'director'} /> : (
+      {tab === 'equipos' && dir ? <Equipos equipos={datos.equipos} componentes={datos.componentes} onCambio={recargar} esDirector={tieneRol(perfil, 'director')} /> : (
         <>
           {datos.equipos.length === 0 && <div className="tarjeta muted">Aún no hay equipos de renta. {dir ? 'Dalo de alta en «Equipos y componentes».' : 'Dirección los da de alta.'}</div>}
           {equipo && (

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { supabase, mensajeError } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { cargarClientes, cargarPerfiles, useCarga } from '../lib/datos';
-import { esDireccion } from '../lib/permisos';
+import { esDireccion, tieneRol } from '../lib/permisos';
 import { puedeFacturar } from '../lib/rfc';
 import type { Cliente, Perfil } from '../lib/types';
 import Modal from '../components/Modal';
@@ -14,8 +14,8 @@ import { pesos } from '../lib/format';
 
 export default function Clientes() {
   const { perfil } = useAuth();
-  const dir = esDireccion(perfil?.rol);
-  const puedeEditar = dir || perfil?.rol === 'vendedor';
+  const dir = esDireccion(perfil);
+  const puedeEditar = dir || tieneRol(perfil, 'vendedor');
   const { datos, cargando, recargar } = useCarga(async () => {
     const [clientes, perfiles] = await Promise.all([cargarClientes(), cargarPerfiles()]);
     return { clientes, perfiles };
@@ -26,7 +26,7 @@ export default function Clientes() {
   const [msg, setMsg] = useState('');
   const [eliminar, setEliminar] = useState<Cliente | null>(null);
   const [verProspectos, setVerProspectos] = useState(false);
-  const veProspectos = dir || perfil?.rol === 'vendedor';
+  const veProspectos = dir || tieneRol(perfil, 'vendedor');
 
   const filas = useMemo(() => {
     if (!datos) return [];
@@ -111,7 +111,7 @@ export default function Clientes() {
               <label>Vendedor asignado</label>
               <select value={detalle.vendedor_id ?? ''} onChange={(e) => reasignar(detalle, e.target.value)}>
                 <option value="" disabled>—</option>
-                {datos.perfiles.filter((p) => p.rol === 'vendedor' && (p.activo || p.id === detalle.vendedor_id)).map((p) => (
+                {datos.perfiles.filter((p) => tieneRol(p, 'vendedor') && (p.activo || p.id === detalle.vendedor_id)).map((p) => (
                   <option key={p.id} value={p.id}>{p.nombre || p.usuario}{p.activo ? '' : ' (baja)'}</option>
                 ))}
               </select>
@@ -119,7 +119,7 @@ export default function Clientes() {
           )}
           <div className="tarjeta" style={{ marginTop: 14 }}><Expediente cliente={detalle} /></div>
           <div className="fila" style={{ justifyContent: 'flex-end' }}>
-            {perfil?.rol === 'director' && <button className="btn texto" style={{ color: 'var(--error)' }} onClick={() => setEliminar(detalle)}>Eliminar cliente</button>}
+            {tieneRol(perfil, 'director') && <button className="btn texto" style={{ color: 'var(--error)' }} onClick={() => setEliminar(detalle)}>Eliminar cliente</button>}
             {puedeEditar && <button className="btn sec" onClick={() => setEditar(detalle)}>Editar datos</button>}
           </div>
         </Modal>
@@ -159,8 +159,8 @@ function EliminarCliente({ c, onCerrar }: { c: Cliente; onCerrar: (m?: string) =
 
 /** Vendedores dados de baja que aún tienen clientes: «Pasar todos sus clientes a…» (director y gerente). */
 function ClientesDeBajas({ clientes, perfiles, onListo }: { clientes: Cliente[]; perfiles: Perfil[]; onListo: (m: string) => void }) {
-  const bajas = perfiles.filter((p) => p.rol === 'vendedor' && !p.activo).map((p) => ({ p, n: clientes.filter((c) => c.vendedor_id === p.id).length })).filter((x) => x.n > 0);
-  const activos = perfiles.filter((p) => p.rol === 'vendedor' && p.activo);
+  const bajas = perfiles.filter((p) => tieneRol(p, 'vendedor') && !p.activo).map((p) => ({ p, n: clientes.filter((c) => c.vendedor_id === p.id).length })).filter((x) => x.n > 0);
+  const activos = perfiles.filter((p) => tieneRol(p, 'vendedor') && p.activo);
   const [a, setA] = useState<Record<string, string>>({});
   const [motivo, setMotivo] = useState<Record<string, string>>({});
   const [error, setError] = useState('');

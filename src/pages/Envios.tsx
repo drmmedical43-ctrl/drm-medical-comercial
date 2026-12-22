@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { supabase, mensajeError } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
+import { tieneRol } from '../lib/permisos';
 import { cargarClientes, q, useCarga } from '../lib/datos';
 import { fechaHora, pesos } from '../lib/format';
 import { prepararArchivo } from '../lib/imagen';
@@ -12,7 +13,7 @@ interface Enviado { envio_id: number; entregado_en: string; folio: string; clien
 /** Envíos: solo el puesto Entrega marca «Entregado», con foto obligatoria desde la cámara. */
 export default function Envios() {
   const { perfil } = useAuth();
-  const esEntrega = perfil?.rol === 'entrega';
+  const esEntrega = tieneRol(perfil, 'entrega');
   const [tab, setTab] = useState<'transito' | 'enviados'>('transito');
   const [msg, setMsg] = useState(''); const [error, setError] = useState('');
   const [subiendo, setSubiendo] = useState<number | null>(null);

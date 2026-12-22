@@ -123,6 +123,58 @@ async function sesion(page, rol) {
   ok(await page.getByRole('button', { name: '🗑 Eliminar solicitud' }).count() === 0, 'La vendedora no ve «Eliminar»');
   await page.close();
 }
+{
+  // Dos formas de pago al crear, y cambiar la forma de pago de una solicitud pendiente (script 35)
+  solActual = null;
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const log = await sesion(page, 'vendedor');
+  await page.goto(BASE + '/solicitudes');
+  await page.getByRole('button', { name: '+ Solicitud sin cotización' }).click();
+  const b = page.getByPlaceholder('Buscar insumo por código o nombre…'); await b.fill('620'); await b.press('Enter');
+  await page.getByPlaceholder('Buscar cliente (nombre, RFC o teléfono)…').fill('Antiguo'); await page.getByText('Hospital Antiguo').first().click();
+  await page.getByLabel('Forma de pago', { exact: true }).fill('01 Efectivo');
+  await page.getByRole('button', { name: '+ Agregar segunda forma de pago' }).click();
+  await page.getByLabel('Segunda forma de pago').fill('03 Transferencia');
+  await page.getByLabel(/Cuánto paga con la segunda/).fill('999');
+  await page.getByRole('button', { name: 'Guardar solicitud' }).click();
+  ok(await page.getByText(/debe ser mayor a \$0 y menor al total/).count() === 1 && !log.some((x) => x.t === 'crear_solicitud'), 'No guarda si la segunda forma pasa del total');
+  await page.getByLabel(/Cuánto paga con la segunda/).fill('264');
+  ok(await page.getByText('Con la primera paga $200.00.').count() === 1, 'Calcula cuánto queda para la primera forma');
+  await page.screenshot({ path: `${OUT}/P4_dos_formas_celular.png`, fullPage: true });
+  await page.getByRole('button', { name: 'Guardar solicitud' }).click(); await page.waitForTimeout(400);
+  const g = log.find((x) => x.t === 'guardar_formas_pago');
+  ok(g && g.b.p_forma_pago === '01 Efectivo' && g.b.p_forma_pago_2 === '03 Transferencia' && g.b.p_monto_forma_2 === 264, 'La solicitud se guarda con dos formas de pago');
+  await page.close();
+}
+{
+  solActual = { ...sol, id: 52, folio: 'FACT-0052', pago_15_dias: false, forma_pago: '01 Efectivo', forma_pago_2: '03 Transferencia', monto_forma_2: 264, pago_modificado_en: hace(0) };
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const log = await sesion(page, 'vendedor');
+  await page.goto(BASE + '/solicitudes');
+  await page.getByText('FACT-0052').first().click();
+  await page.getByTestId('pago-modificado').waitFor();
+  ok(await page.getByText('01 Efectivo $200.00 + 03 Transferencia $264.00').count() >= 1, 'El detalle muestra las dos formas con su importe y «Pago modificado»');
+  await page.getByRole('button', { name: '💳 Cambiar forma de pago' }).click();
+  const c = page.getByTestId('cambiar-pago');
+  ok(await c.getByRole('button', { name: 'Crédito' }).count() === 1, 'Factura: ofrece contado, 15 días y crédito');
+  await c.getByRole('button', { name: 'Contado a 15 días' }).click();
+  await page.screenshot({ path: `${OUT}/P5_cambiar_pago.png` });
+  await c.getByRole('button', { name: 'Guardar cambio de pago' }).click(); await page.waitForTimeout(400);
+  const m = log.find((x) => x.t === 'cambiar_pago_solicitud');
+  ok(m && m.b.p_id === 52 && m.b.p_modo === '15_dias' && m.b.p_forma_pago_2 === '03 Transferencia' && m.b.p_monto_forma_2 === 264, 'Cambia de contado a 15 días');
+  await page.close();
+}
+{
+  solActual = { ...sol, id: 53, folio: 'REM-0053', tipo: 'remision', iva: 0, total: 400, metodo_pago: 'Contado', pago_15_dias: false };
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await sesion(page, 'vendedor');
+  await page.goto(BASE + '/solicitudes');
+  await page.getByText('REM-0053').first().click();
+  await page.getByRole('button', { name: '💳 Cambiar forma de pago' }).click();
+  const c = page.getByTestId('cambiar-pago');
+  ok(await c.getByRole('button', { name: 'Contado a 15 días' }).count() === 1 && await c.getByRole('button', { name: 'Crédito' }).count() === 0, 'Remisión: ofrece contado y 15 días, sin crédito');
+  await page.close();
+}
 await browser.close();
 console.log(resultados.join('\n'));
 console.log(`\n${resultados.filter((r) => r.startsWith('PASA')).length}/${resultados.length} casos pasan`);

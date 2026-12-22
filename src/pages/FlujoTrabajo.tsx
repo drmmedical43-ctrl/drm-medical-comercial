@@ -6,6 +6,7 @@ import { q, useCarga } from '../lib/datos';
 import { ESTADO_CRED, fecha, fechaHora, pesos } from '../lib/format';
 import { nivelCredito, PLAZO } from '../lib/credito';
 import type { Cliente, Cotizacion, Credito, Perfil, Solicitud, SolicitudItem } from '../lib/types';
+import { formasPago } from '../lib/pago';
 import DetalleSolicitud from '../components/DetalleSolicitud';
 import PedidosSinStock, { type FaltaStock } from '../components/PedidosSinStock';
 
@@ -197,7 +198,7 @@ function PedidoContado({ s, cliente, vendedora, acepta, onVer, onCambio }: { s: 
     <div className="tarjeta" style={{ borderLeft: `4px solid ${dias <= 2 ? 'var(--alerta)' : 'var(--azul-3)'}` }}>
       <div className="fila entre">
         <div><b>{s.folio}</b> · {cliente?.nombre ?? '—'}{cliente?.prospecto && <span className="etiqueta en_espera" style={{ marginLeft: 6 }}>Prospecto</span>}
-          <div className="muted">{s.tipo === 'factura' ? 'Factura' : 'Remisión'} de contado · {pesos(s.total)}{vendedora ? ` · ${vendedora}` : ''} · {s.forma_pago ?? ''}</div>
+          <div className="muted">{s.tipo === 'factura' ? 'Factura' : 'Remisión'} de contado · {pesos(s.total)}{vendedora ? ` · ${vendedora}` : ''} · {formasPago(s) ?? ''}{s.pago_modificado_en && <b> · pago modificado {fechaHora(s.pago_modificado_en)}</b>}</div>
           {s.pago_15_dias && <div className="aviso" style={{ marginTop: 4, padding: '4px 8px' }}>🗓 Pide pago a 15 días (sin financiamiento)</div>}
           {s.nota_vendedor && <div className="aviso" style={{ marginTop: 4, padding: '4px 8px' }}>📝 {s.nota_vendedor}</div>}
           {vendedora && s.tipo === 'factura' && cliente?.prospecto && !s.docs_pedidos_en && <div className="muted" style={{ marginTop: 4 }}>📄 Cliente nuevo: revisa su papelería en «Ver solicitud»</div>}

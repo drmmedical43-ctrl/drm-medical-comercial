@@ -13,6 +13,8 @@ import Renglones from '../components/Renglones';
 import ClientePicker from '../components/ClientePicker';
 import DetalleSolicitud from '../components/DetalleSolicitud';
 import Expediente from '../components/Expediente';
+import FormasPago from '../components/FormasPago';
+import { validaFormas, type Formas } from '../lib/pago';
 
 export function ListaSolicitudes({ soloCirugia }: { soloCirugia?: boolean }) {
   const { perfil } = useAuth();
@@ -100,7 +102,8 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
   const [nota, setNota] = useState('');
   const [pago15, setPago15] = useState(false);
   const [cot, setCot] = useState<Cotizacion | null>(null);
-  const [pago, setPago] = useState({ metodo: '', uso: 'G03 Gastos en general', forma: '' });
+  const [pago, setPago] = useState({ metodo: '', uso: 'G03 Gastos en general' });
+  const [formas, setFormas] = useState<Formas>({ forma: '', forma2: '', monto2: '', dos: false });
   const [credito, setCredito] = useState(false);
   const [conAnticipo, setConAnticipo] = useState(false);
   const [anticipo, setAnticipo] = useState('');
@@ -129,10 +132,11 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
   const financiado = credito ? Math.round((t.total - ant) * 100) / 100 : 0;
   const nivel = nivelCredito(financiado);
   useEffect(() => { if (cliente && !puedeFacturar(cliente)) { setTipo('remision'); setFlujo('venta_directa'); setCredito(false); } }, [cliente?.id]);
-  // Remisión = solo contado: no hereda método de pago (p. ej. «parciales»), ni crédito, ni pago a 15 días.
-  useEffect(() => { if (tipo === 'remision') { setCredito(false); setFlujo('venta_directa'); setPago15(false); setPago((p) => ({ ...p, metodo: '' })); } }, [tipo]);
+  // Remisión = solo contado: no hereda método de pago (p. ej. «parciales») ni crédito. Sí puede pedir pago a 15 días (2026-12-22).
+  useEffect(() => { if (tipo === 'remision') { setCredito(false); setFlujo('venta_directa'); setPago((p) => ({ ...p, metodo: '' })); } }, [tipo]);
   const faltaFiscal = tipo === 'factura' && !!cliente && !puedeFacturar(cliente);
   useEffect(() => { if (!credito) { setConAnticipo(false); setAnticipo(''); } else setPago15(false); }, [credito]);
+  const totalFormas = !credito && flujo === 'venta_directa' ? t.total : null;   // solo de contado se reparte por importe
   const pideP = tipo === 'factura' && !!cliente?.prospecto;
 
   const resumen = useMemo(() => {
@@ -152,16 +156,23 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
     if (flujo === 'cirugia_programada' && !proc.fecha) return setError('Captura la fecha del procedimiento.');
     if (conAnticipo && ant <= 0) return setError('Captura el monto del anticipo.');
     if (faltaFiscal) return setError('Para factura, guarda primero el RFC y la dirección fiscal del cliente.');
+    const errFormas = validaFormas(formas, totalFormas);
+    if (errFormas) return setError(errFormas);
     setGuardando(true);
     const { data, error: e } = await supabase.rpc('crear_solicitud', {
       p_tipo: tipo, p_flujo: flujo, p_cliente_id: clienteId, p_cotizacion_id: cot?.id ?? null,
       // Solo código, cantidad y liga a la cotización: el precio lo pone y congela la base (R1).
       p_items: renglones.map((r) => ({ codigo: r.codigo, cantidad: r.cantidad, cotizacion_item_id: r.cotizacion_item_id ?? null })),
-      p_metodo_pago: tipo === 'factura' ? pago.metodo || null : 'Contado', p_uso_cfdi: tipo === 'factura' ? pago.uso || null : null, p_forma_pago: pago.forma || null,
+      p_metodo_pago: tipo === 'factura' ? pago.metodo || null : 'Contado', p_uso_cfdi: tipo === 'factura' ? pago.uso || null : null, p_forma_pago: formas.forma || null,
       p_con_credito: credito, p_con_anticipo: conAnticipo, p_anticipo: ant,
       p_fecha_procedimiento: flujo === 'cirugia_programada' ? proc.fecha : null, p_notas_procedimiento: proc.notas || null,
     });
     if (e) { setGuardando(false); return setError(mensajeError(e)); }
+    if (formas.dos) {
+      const { error: ef } = await supabase.rpc('guardar_formas_pago', { p_id: (data as Solicitud).id, p_forma_pago: formas.forma, p_forma_pago_2: formas.forma2,
+        p_monto_forma_2: totalFormas !== null && formas.monto2 !== '' ? Number(formas.monto2) : null });
+      if (ef) { setGuardando(false); return setError(`La solicitud se guardó, pero no la segunda forma de pago: ${mensajeError(ef)}`); }
+    }
     if (pago15) {
       const { error: ep } = await supabase.rpc('pedir_pago_15_dias', { p_id: (data as Solicitud).id, p_si: true });
       if (ep) { setGuardando(false); return setError(`La solicitud se guardó, pero no el pago a 15 días: ${mensajeError(ep)}`); }
@@ -203,7 +214,7 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
             </div>
           )}
         </div>
-        {cliente && !puedeFacturar(cliente) && tipo === 'remision' && <div className="aviso">Cliente sin RFC: remisión de contado. Si pide factura, elige «Factura» y captura sus datos fiscales.</div>}
+        {cliente && !puedeFacturar(cliente) && tipo === 'remision' && <div className="aviso">Cliente sin RFC: remisión de contado, con opción de pago a 15 días. Si pide factura, elige «Factura» y captura sus datos fiscales.</div>}
         {faltaFiscal && cliente && <DatosFiscales cliente={cliente} onGuardado={(c) => setDatos({ ...datos, clientes: datos.clientes.map((x) => (x.id === c.id ? c : x)) })} />}
         {pideP && cliente && (
           <div data-testid="papeleria-factura">
@@ -228,9 +239,8 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
         <div className="rejilla-2">
           {tipo === 'factura' ? <div className="campo"><label>Método de pago</label><input list="metodos" value={pago.metodo} onChange={(e) => setPago({ ...pago, metodo: e.target.value })} />
             <datalist id="metodos"><option value="PUE Pago en una sola exhibición" /><option value="PPD Pago en parcialidades o diferido" /></datalist></div>
-            : <div className="campo"><label>Método de pago</label><div data-testid="remision-contado" style={{ padding: '8px 0' }}><b>Contado</b> <span className="muted">(la remisión es solo de contado)</span></div></div>}
-          <div className="campo"><label>Forma de pago</label><input list="formas" value={pago.forma} onChange={(e) => setPago({ ...pago, forma: e.target.value })} />
-            <datalist id="formas"><option value="01 Efectivo" /><option value="03 Transferencia" /><option value="04 Tarjeta de crédito" /><option value="28 Tarjeta de débito" /><option value="99 Por definir" /></datalist></div>
+            : <div className="campo"><label>Método de pago</label><div data-testid="remision-contado" style={{ padding: '8px 0' }}><b>Contado</b> <span className="muted">(la remisión es sin crédito; puede pagarse a 15 días)</span></div></div>}
+          <FormasPago valor={formas} onCambio={setFormas} total={totalFormas} />
           {tipo === 'factura' && <div className="campo"><label>Uso CFDI</label><input value={pago.uso} onChange={(e) => setPago({ ...pago, uso: e.target.value })} /></div>}
         </div>
         {tipo === 'factura' && (
@@ -245,7 +255,7 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
             {resumen && <div className={nivel === 'contado' ? 'aviso' : 'exito'} style={{ marginTop: 8 }}>{resumen}</div>}
           </div>
         )}
-        {!credito && tipo === 'factura' && (
+        {!credito && (
           <label className="fila" style={{ gap: 6, marginTop: 10 }}><input type="checkbox" checked={pago15} onChange={(e) => setPago15(e.target.checked)} /> Pago a 15 días (sin financiamiento): Cobranza lo autoriza y le da seguimiento</label>
         )}
       </div>

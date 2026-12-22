@@ -8,6 +8,8 @@ import type { Cliente, Credito, DocumentoVenta, Envio, Solicitud, SolicitudItem 
 import Modal from './Modal';
 import CompartirDocumento from './DocumentoFormal';
 import Expediente from './Expediente';
+import CambiarPago from './CambiarPago';
+import { formasPago } from '../lib/pago';
 import { motivoFalta, type FaltaStock } from './PedidosSinStock';
 
 /** Detalle de una solicitud con las acciones que la base permite a cada puesto. */
@@ -22,6 +24,7 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
   const [cant, setCant] = useState<Record<number, { surtir?: number; consumida?: number; buen?: number; danada?: number }>>({});
   const [motivo, setMotivo] = useState('');
   const [compartir, setCompartir] = useState(false);
+  const [cambiarPago, setCambiarPago] = useState(false);
   const [notaDocs, setNotaDocs] = useState('');
 
   const { datos, recargar } = useCarga(async () => {
@@ -82,7 +85,7 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
     tipo: s.tipo, folio: s.folio, fecha: s.fecha, cliente,
     lineas: items.map((i) => ({ codigo: i.producto_codigo, descripcion: i.descripcion, cantidad: i.cantidad, precio: Number(i.precio_unitario), importe: Number(i.importe) })),
     subtotal: Number(s.subtotal), iva: Number(s.iva), total: Number(s.total),
-    extras: [...(s.metodo_pago ? [['Método de pago', s.metodo_pago] as [string, string]] : []), ...(s.forma_pago ? [['Forma de pago', s.forma_pago] as [string, string]] : []),
+    extras: [...(s.metodo_pago ? [['Método de pago', s.metodo_pago] as [string, string]] : []), ...(s.forma_pago ? [['Forma de pago', formasPago(s)] as [string, string]] : []),
       ...(s.uso_cfdi ? [['Uso CFDI', s.uso_cfdi] as [string, string]] : []), ...(s.con_credito ? [['Anticipo', pesos(s.anticipo)] as [string, string]] : [])],
   }} />;
 
@@ -101,6 +104,7 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
         {rastro.map(([que, nombre, cuando]) => <span key={que}>{que}: <b>{nombre ?? '—'}</b>{nombre && cuando ? ` · ${cuando.length > 10 ? fechaHora(cuando) : fecha(cuando)}` : ''}</span>)}
         {s.pedido_nota && <span>Pago: <b>{s.pedido_nota}</b></span>}
         {s.pago_15_dias && <span className="etiqueta por_vencer" data-testid="pago15">Pago a 15 días</span>}
+        {s.pago_modificado_en && <span className="etiqueta" data-testid="pago-modificado">Pago modificado · {fechaHora(s.pago_modificado_en)}</span>}
         {s.nota_vendedor && <span data-testid="nota-vendedor">📝 Nota de la vendedora: <b>{s.nota_vendedor}</b></span>}
         {s.estado === 'cancelada' && s.cancelada_motivo && <span>Cancelada: <b>{s.cancelada_motivo}</b></span>}
       </div>
@@ -112,7 +116,7 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
       )}
       <div className="rejilla-2">
         <div><div className="muted">Cliente</div><b>{cliente.nombre}</b><div className="muted">{cliente.rfc ?? 'Sin RFC'} · {cliente.telefono}</div><div className="muted">{cliente.direccion}</div></div>
-        <div><div className="muted">Pago</div>{s.metodo_pago ?? '—'} · {s.forma_pago ?? '—'}{s.uso_cfdi && <div className="muted">CFDI: {s.uso_cfdi}</div>}
+        <div><div className="muted">Pago</div>{s.metodo_pago ?? '—'} · {formasPago(s) ?? '—'}{s.uso_cfdi && <div className="muted">CFDI: {s.uso_cfdi}</div>}
           {s.con_credito && <div className="muted">Anticipo {pesos(s.anticipo)} · Financiado <b>{pesos(s.monto_financiado)}</b></div>}</div>
         {cirugia && <div><div className="muted">Procedimiento</div><b>{fecha(s.fecha_procedimiento)}</b><div className="muted">{s.notas_procedimiento}</div></div>}
         {credito?.notas_para_vendedor && <div><div className="muted">Nota de crédito</div>{credito.notas_para_vendedor}</div>}
@@ -188,10 +192,13 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
         </div>
       )}
 
+      {cambiarPago && s.estado === 'pendiente' && <CambiarPago s={s} credito={credito} onCancelar={() => setCambiarPago(false)}
+        onListo={(m) => { setCambiarPago(false); setError(''); setMsg(m); setCambio(true); recargar(); }} />}
       {msg && <div className="exito">{msg}</div>}
       {error && <div className="errores">{error}</div>}
 
       <div className="fila" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
+        {s.estado === 'pendiente' && (dir || esVendedora) && !cambiarPago && <button className="btn sec" disabled={trabajando} onClick={() => setCambiarPago(true)}>💳 Cambiar forma de pago</button>}
         {(s.estado === 'pendiente' || (s.estado === 'autorizada' && dir)) && (dir || s.vendedor_id === perfil?.id) && (
           <>
             <input className="caja" style={{ maxWidth: 240 }} placeholder="Motivo de cancelación" value={motivo} onChange={(e) => setMotivo(e.target.value)} />

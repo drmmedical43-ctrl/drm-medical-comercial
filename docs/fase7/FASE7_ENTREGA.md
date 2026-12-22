@@ -187,7 +187,7 @@ Pruebas: 19_casos_importar_stock (13), e2e/stock.smoke.mjs (8), vitest importarS
 - Cobranza › Cuentas › «📥 Importar cartera (Excel)» (cobranza y director): un renglón por factura con adeudo. Obligatorias Cliente, Folio, Fecha (desde cuándo corre el plazo) y Total; opcionales Pagado o Saldo, Plazo (vacío = R4 por monto), Celular, RFC, Correo, Vendedor. Cada adeudo queda como cuenta «importada» con vencimiento y estado calculados; lo ya pagado entra como pago «importado» (no cuenta en el KPI del periodo). El mismo folio no se duplica. Plantilla: `/plantillas/plantilla_cartera.xlsx`.
 - Clientes › «📥 Importar clientes (Excel)»: entran como clientes en base de datos (no prospectos). Obligatorias Nombre, Celular, Dirección. Plantilla: `/plantillas/plantilla_clientes.xlsx`.
 - Alta de cliente: «Nuevo (prospecto)» o «Ya era cliente (base de datos)». Datos fiscales opcionales (se piden al facturar).
-- Solicitud: la remisión es solo de contado (no hereda «parciales» de la factura, sin pago a 15 días). Si un cliente sin RFC pide factura, sus datos fiscales se capturan ahí mismo.
+- Solicitud: la remisión es solo de contado (no hereda «parciales» de la factura; desde el 22/12/2026 sí puede pedir pago a 15 días, ver abajo). Si un cliente sin RFC pide factura, sus datos fiscales se capturan ahí mismo.
 - Documento formal: solo PDF (se quitaron los botones de imagen). «Enviar por correo» adjunta el PDF: volver a publicar `enviar-cotizacion`.
 - Correr `30_importar_cartera_clientes.sql` después del 29.
 
@@ -210,3 +210,16 @@ Pruebas: 19_casos_importar_stock (13), e2e/stock.smoke.mjs (8), vitest importarS
 - Opcional: «Veces que ha comprado» y «Monto facturado en total» (todas sus compras antes de la app). Se capturan al darlo de alta, en «Editar datos» y con esas dos columnas en el Excel de clientes. Se ven en el detalle del cliente («Antes de la app»).
 - Es solo informativo: no toca existencias del catálogo, ni ventas, cobranza o rendimiento.
 - Correr `33_historial_previo_cliente.sql` después del 32.
+
+## Ajuste: remisión de contado con pago a 15 días, sin datos fiscales
+- En «Nueva solicitud», la remisión también muestra «Pago a 15 días». No pide RFC, dirección fiscal ni papelería. La factura los sigue pidiendo.
+- Cobranza (o el director) la acepta en Flujo de trabajo con «🗓 Aceptar con pago a 15 días»: pasa a almacén y nace su cuenta a 15 días, que corre desde la entrega.
+- Solo cambia la pantalla: no hay script SQL que correr (la base ya lo permitía con el 27).
+
+## Ajuste: cambiar la forma de pago y pagar con dos formas (script 35)
+- En el detalle de una solicitud **pendiente**, su vendedora (o dirección) ve «💳 Cambiar forma de pago»: contado, contado a 15 días o crédito. La remisión no lleva crédito. Ya aceptada o autorizada, no se cambia.
+- Al pasar a crédito nace la revisión de Cobranza con las reglas de siempre (nivel, plazo, papelería, autorización especial). Un crédito ya decidido no se vuelve a pedir con otro anticipo desde aquí; sí puede pasar a contado.
+- Al pasar de crédito a contado se retira el crédito y empieza de nuevo la semana para pagar. El crédito retirado deja de contar en los KPI de créditos; queda copia en la bitácora («cambio_pago»), igual que todo cambio.
+- «+ Agregar segunda forma de pago» al crear la solicitud o al cambiar el pago. En venta directa de contado se puede poner cuánto se paga con la segunda (opcional) y la app calcula el resto. En crédito y cirugía se guardan las dos formas sin importe.
+- Cobranza ve las dos formas, y «pago modificado» con fecha, en su Flujo de trabajo.
+- Correr `35_cambiar_pago_dos_formas.sql` después del 34, **antes** de publicar la app.

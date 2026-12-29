@@ -97,6 +97,7 @@ ok(await dr.getByRole('button', { name: 'No aceptar' }).isDisabled(), 'Gerente: 
 await dr.getByLabel('Por qué no: Dr. Ejemplo').fill('Aún no tiene compras');
 await dr.getByRole('button', { name: 'No aceptar' }).click();
 await g.getByText('se queda en prospectos').waitFor();
+await g.getByTestId('cambios-tipo').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
 ok(clientes[1].prospecto === true && await g.getByTestId('cambios-tipo').count() === 0, 'Gerente: no aceptado, se queda en prospectos y sale de pendientes');
 
 // La vendedora ve la respuesta

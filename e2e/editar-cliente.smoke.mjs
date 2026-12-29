@@ -41,7 +41,7 @@ async function probar(rol, viewport, nombre) {
   ok(enfrente, `${nombre}: «Editar cliente» sale enfrente de la ficha`);
   await page.screenshot({ path: `${OUT}/E1_editar_${rol}.png` });
   if (enfrente) {
-    await form.locator('.campo', { hasText: 'Celular (WhatsApp) *' }).locator('input').fill('6691234567');
+    await form.locator('.campo', { hasText: 'Celular (WhatsApp) *' }).locator('input[inputmode="tel"]').fill('6691234567');
     await form.locator('.campo', { hasText: 'Dirección de entrega *' }).locator('input').fill('Av. Nueva 200, Mazatlán');
     await form.getByRole('button', { name: 'Guardar cliente' }).click();
     await form.locator('.errores').waitFor();

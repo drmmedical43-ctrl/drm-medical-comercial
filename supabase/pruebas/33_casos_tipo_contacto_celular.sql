@@ -1,4 +1,4 @@
--- Clínica/hospital o persona física, contacto y alta sin celular (script 37). Correr después de 32_casos_prospecto_cliente.sql.
+-- Clínica/hospital o persona física, contacto y alta sin celular (scripts 37 y 38). Correr después de 32_casos_prospecto_cliente.sql.
 \set QUIET on
 \pset footer off
 \echo '================ Tipo de cliente, contacto y alta sin celular ================'
@@ -23,9 +23,13 @@ select pruebas.rechazo($$select public.crear_solicitud('factura', 'venta_directa
 update public.clientes set telefono = '6692000083' where nombre in ('TC Betesda', 'TC Persona');
 select pruebas.ok((public.guardar_cotizacion(null, pruebas.cn('TC Betesda'), true, '[{"codigo":620,"cantidad":1,"precio_aplicado":400}]', 'en_espera')).folio is not null, 'CC11 Con el celular agregado ya se cotiza');
 select pruebas.ok((public.crear_solicitud('factura', 'venta_directa', pruebas.cn('TC Persona'), null, '[{"codigo":620,"cantidad":1}]', 'PUE', 'G03', '01 Efectivo', false, false, 0)).folio is not null, 'CC12 Y ya se factura');
-select pruebas.rechazo($$update public.clientes set telefono = null where nombre = 'TC Betesda'$$, 'CC13 El celular ya capturado no se quita');
+update public.clientes set telefono = null where nombre = 'TC Betesda';
+select pruebas.ok((select telefono is null from public.clientes where nombre = 'TC Betesda'), 'CC13 Un cliente que ya tenía celular se puede guardar sin él (script 38)');
+select c.id as ccc, c.cliente_id as cccl from public.cotizaciones c where c.cliente_id = pruebas.cn('TC Betesda') \gset
+select pruebas.rechazo(format('select public.guardar_cotizacion(%s, %s, true, ''[{"codigo":620,"cantidad":1,"precio_aplicado":400}]'', ''confirmada'')', :ccc, :cccl), 'CC16 Sin celular no se confirma la cotización que estaba en espera');
+select pruebas.ok((public.guardar_cotizacion(:ccc, :cccl, true, '[{"codigo":620,"cantidad":1,"precio_aplicado":400}]', 'cancelada')).estado = 'cancelada', 'CC17 Pero sí se cancela');
 update public.clientes set telefono = '6692000084' where nombre = 'TC Betesda';
-select pruebas.ok((select telefono = '6692000084' from public.clientes where nombre = 'TC Betesda'), 'CC14 Pero sí se cambia por otro');
+select pruebas.ok((select telefono = '6692000084' from public.clientes where nombre = 'TC Betesda'), 'CC14 Se vuelve a poner el celular');
 update public.clientes set tipo_cliente = 'persona' where nombre = 'TC Betesda';
 select pruebas.ok((select contacto_nombre is null from public.clientes where nombre = 'TC Betesda'), 'CC15 Al cambiar a persona física se quita el contacto');
 reset role;

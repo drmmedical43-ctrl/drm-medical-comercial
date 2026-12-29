@@ -133,11 +133,9 @@ export default function ClienteForm({ inicial, cambios, onCambioTipo, onGuardado
         </>}
         <div className="campo"><label>Celular (WhatsApp){sinCel ? '' : ' *'}</label>
           <input value={f.telefono} onChange={(e) => { setF({ ...f, telefono: e.target.value }); setSinCel(false); }} inputMode="tel" placeholder="10 dígitos" required={!sinCel} />
-          {!inicial?.telefono && (
-            <label className="fila" style={{ gap: 6, fontWeight: 400 }}><input type="checkbox" style={{ width: 'auto' }} checked={sinCel}
-              onChange={(e) => { setSinCel(e.target.checked); if (e.target.checked) setF({ ...f, telefono: '' }); }} /> En este momento no tengo su celular</label>
-          )}
-          {sinCel && <span className="ayuda" style={{ color: 'var(--alerta)' }}>⚠ Se guarda sin celular. Tendrás que agregarlo para hacer una cotización o factura.</span>}
+          <label className="fila casilla"><input type="checkbox" style={{ width: 'auto' }} checked={sinCel}
+              onChange={(e) => { setSinCel(e.target.checked); setF({ ...f, telefono: e.target.checked ? '' : inicial?.telefono ?? '' }); }} /> Guardar sin celular por ahora</label>
+          {sinCel && <div className="aviso" style={{ margin: 0 }}>⚠ {inicial?.telefono ? `Se quita el celular ${inicial.telefono}. ` : ''}Debes registrar el celular para hacer cotizaciones y solicitudes.</div>}
         </div>
         <div className="campo" style={{ gridColumn: '1 / -1' }}><label>Dirección de entrega *</label><input value={f.direccion} onChange={set('direccion')} required /></div>
         <div className="campo"><label>Correo</label><input type="email" value={f.correo} onChange={set('correo')} /></div>

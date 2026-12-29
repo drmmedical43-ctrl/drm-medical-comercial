@@ -18,7 +18,7 @@ export default function AgregarCelular({ cliente, onGuardado }: { cliente: Clien
   }
   return (
     <div className="aviso" data-testid="falta-celular">
-      <b>⚠ Falta el celular.</b> Agrégalo para poder hacer una cotización o factura.
+      <b>⚠ Falta el celular.</b> Debes registrarlo para hacer cotizaciones y solicitudes.
       {onGuardado && (
         <div className="fila" style={{ marginTop: 8 }}>
           <input className="caja" style={{ maxWidth: 200 }} inputMode="tel" placeholder="10 dígitos" aria-label={`Celular de ${cliente.nombre}`} value={tel} onChange={(e) => setTel(e.target.value)} />

@@ -111,7 +111,8 @@ export default function Clientes() {
           <div className="rejilla-2">
             <div><div className="muted">RFC</div><b>{detalle.rfc ?? 'Sin RFC (contado, solo remisión)'}</b></div>
             <div><div className="muted">Teléfono</div><b>{detalle.telefono ?? 'Sin celular'}</b></div>
-            {detalle.tipo_cliente && <div><div className="muted">Tipo de cliente</div>{TIPO_CLIENTE[detalle.tipo_cliente]}</div>}
+            <div><div className="muted">Tipo de cliente</div>{detalle.tipo_cliente ? TIPO_CLIENTE[detalle.tipo_cliente]
+              : <>Sin definir{puedeEditar && <button className="btn sec chico" style={{ marginLeft: 8 }} onClick={() => setEditar(detalle)}>Elegir clínica o persona física</button>}</>}</div>
             {detalle.contacto_nombre && <div><div className="muted">Contacto</div><b>{detalle.contacto_nombre}</b> · {detalle.contacto_puesto}</div>}
             <div><div className="muted">Dirección de entrega</div>{detalle.direccion}</div>
             <div><div className="muted">Dirección fiscal</div>{detalle.direccion_fiscal ?? '—'}</div>

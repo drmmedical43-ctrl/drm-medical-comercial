@@ -130,6 +130,29 @@ ok(clientes[1].telefono === '6694445566' && await page.getByTestId('falta-celula
 await page.getByRole('button', { name: 'Editar datos' }).click();
 f = page.getByRole('dialog', { name: 'Editar cliente' });
 ok(await f.getByLabel('En este momento no tengo su celular').count() === 0, 'Editar: con celular capturado ya no ofrece dejarlo vacío');
+await f.getByRole('button', { name: 'Cancelar' }).click();
+
+// Cliente que ya estaba antes del script 37: se le elige tipo, contacto y puesto
+clientes.push({ id: 3, nombre: 'Hospital Anterior', telefono: '6690001122', direccion: 'Calle Ejemplo 3, Mazatlán', correo: null, rfc: null, direccion_fiscal: null, tipo_persona: 'PM', tipo_cliente: null, contacto_nombre: null, contacto_puesto: null, vendedor_id: YO, activo: true, prospecto: false, creado_en: '2026-12-10', compras_previas: null, monto_facturado_previo: null });
+await page.goto(BASE + '/clientes');
+await page.locator('tr.clic', { hasText: 'Hospital Anterior' }).click();
+await page.getByRole('button', { name: 'Elegir clínica o persona física' }).click();
+f = page.getByRole('dialog', { name: 'Editar cliente' });
+await f.getByRole('button', { name: 'Clínica u hospital' }).click();
+await f.getByLabel('¿Con quién tienes contacto? *').fill('Ana Ejemplo');
+await f.getByLabel('Puesto del contacto *').selectOption('Otro');
+await f.getByLabel('¿Cuál puesto?').fill('Compras');
+await page.screenshot({ path: `${OUT}/41_editar_cliente_anterior.png` });
+await guardar(f);
+await f.waitFor({ state: 'detached' });
+ok(clientes[2].tipo_cliente === 'clinica' && clientes[2].contacto_nombre === 'Ana Ejemplo' && clientes[2].contacto_puesto === 'Compras' && clientes[2].telefono === '6690001122' && clientes[2].tipo_persona === 'PM', 'Cliente que ya estaba: se le pone clínica, contacto y puesto sin perder sus datos');
+await page.getByRole('dialog', { name: 'Hospital Anterior' }).getByRole('button', { name: 'Editar datos' }).click();
+f = page.getByRole('dialog', { name: 'Editar cliente' });
+ok(await f.getByLabel('¿Cuál puesto?').inputValue() === 'Compras', 'Al volver a editar, trae el contacto y el puesto guardados');
+await f.getByRole('button', { name: 'Persona física' }).click();
+await guardar(f);
+await f.waitFor({ state: 'detached' });
+ok(clientes[2].tipo_cliente === 'persona' && clientes[2].contacto_nombre === null, 'También se puede cambiar a persona física');
 ok(caidas.length === 0, `Sin errores de la app ${caidas.join(' | ')}`);
 await browser.close();
 console.log(resultados.join('\n'));

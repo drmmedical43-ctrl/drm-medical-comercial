@@ -250,6 +250,6 @@ Pruebas: 32_casos_prospecto_cliente (28), e2e/prospecto-cliente.smoke.mjs (12).
 - Sin celular no se guarda una cotización, factura o remisión. Se agrega ahí mismo, en los datos del cliente, sin salir de la pantalla. También lo revisa la base.
 - Un celular ya capturado se cambia por otro, pero no se deja vacío.
 - La renta muestra la advertencia pero no se detiene. La importación por Excel sigue pidiendo celular.
-- Los clientes que ya estaban quedan sin tipo hasta que se elija en «Editar datos».
+- Los clientes que ya estaban dicen «Tipo de cliente: Sin definir» en su ficha, con el botón «Elegir clínica o persona física» (abre «Editar datos», donde se pone tipo, contacto y puesto).
 - Correr `37_tipo_contacto_sin_celular.sql` después del 36, **antes** de publicar la app.
-Pruebas: 33_casos_tipo_contacto_celular (15), e2e/tipo-celular.smoke.mjs (16).
+Pruebas: 33_casos_tipo_contacto_celular (15), e2e/tipo-celular.smoke.mjs (19).

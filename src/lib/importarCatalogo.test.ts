@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { compararCatalogo, leerCatalogo } from './importarCatalogo';
 import { leerHojas } from './leerExcel';
 import { descuentoPct, totales } from './calculos';
-import { validaCliente, validaRFC } from './rfc';
+import { validaCliente, validaRFC, infoPendiente } from './rfc';
 
 // El Excel real NO se guarda en el repositorio (trae costos). Ruta por variable de entorno.
 const EXCEL = process.env.DRM_EXCEL ?? '';
@@ -69,5 +69,12 @@ describe('Cliente y RFC (regla 2026-12-08)', () => {
   const base = { nombre: 'Clínica', tipo_persona: '' as const, telefono: '6691234567', correo: '', direccion: 'Calle 1 #100', rfc: '', direccion_fiscal: '' };
   it('cliente de contado sin RFC ni dirección fiscal es válido', () => expect(validaCliente(base)).toEqual([]));
   it('si captura RFC, debe ser válido', () => expect(validaCliente({ ...base, rfc: 'XXX991399AB1', direccion_fiscal: 'Calle 1' })).toContain('RFC inválido: revisa formato y fecha (AAMMDD).'));
+  it('RFC sin dirección fiscal se guarda y queda pendiente', () => {
+    expect(validaCliente({ ...base, rfc: 'PEPJ800101AB1' })).toEqual([]);
+    const c = { ...base, id: 1, tipo_persona: null, correo: null, rfc: 'PEPJ800101AB1', direccion_fiscal: null, vendedor_id: null, activo: true, creado_en: '', tipo_cliente: 'persona' as const };
+    expect(infoPendiente(c)).toEqual(['dirección fiscal']);
+    expect(infoPendiente({ ...c, rfc: null })).toEqual([]);
+    expect(infoPendiente({ ...c, rfc: null, telefono: null, tipo_cliente: null })).toEqual(['celular', 'tipo de cliente']);
+  });
   it('RFC válido de PF', () => expect(validaRFC('PEPJ800101AB1')).toBe(true));
 });

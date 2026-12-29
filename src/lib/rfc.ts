@@ -1,4 +1,4 @@
-import type { TipoPersona } from './types';
+import type { Cliente, TipoPersona } from './types';
 
 /** RFC: 3 letras (moral) o 4 (física) + AAMMDD real + homoclave de 3. Igual que valida_rfc() en la base. */
 export function validaRFC(rfc: string): boolean {
@@ -21,6 +21,7 @@ export interface DatosCliente {
 /**
  * Regla RFC 2026-12-08: el RFC solo es obligatorio para factura o financiamiento.
  * Cliente de contado: sin RFC ni dirección fiscal (se le vende con remisión). Si se captura RFC, debe ser válido.
+ * RFC sin dirección fiscal se puede guardar (2026-12-29): queda como información pendiente y se exige al facturar.
  */
 export function validaCliente(c: DatosCliente): string[] {
   const e: string[] = [];
@@ -28,7 +29,6 @@ export function validaCliente(c: DatosCliente): string[] {
   if (!c.sin_celular && !celularValido(c.telefono)) e.push('El teléfono debe tener 10 dígitos.');
   if (c.direccion.trim().length < 5) e.push('Falta la dirección.');
   if (c.rfc.trim() && !validaRFC(c.rfc)) e.push('RFC inválido: revisa formato y fecha (AAMMDD).');
-  if (c.rfc.trim() && c.direccion_fiscal.trim().length < 5) e.push('Con RFC, captura también la dirección fiscal.');
   if (c.rfc.trim() && c.tipo_persona) {
     const largo = c.rfc.trim().length;
     if (c.tipo_persona === 'PF' && largo !== 13) e.push('Persona física: el RFC tiene 13 caracteres.');
@@ -36,6 +36,17 @@ export function validaCliente(c: DatosCliente): string[] {
   }
   if (c.correo && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.correo)) e.push('Correo inválido.');
   return e;
+}
+
+/** Lo que le falta a la ficha de un cliente o prospecto. No tener RFC no cuenta: el de contado no lo necesita. */
+export function infoPendiente(c: Cliente): string[] {
+  const p: string[] = [];
+  if (!c.telefono) p.push('celular');
+  if (c.rfc && !c.direccion_fiscal) p.push('dirección fiscal');
+  if (c.direccion_fiscal && !c.rfc) p.push('RFC');
+  if (!c.tipo_cliente) p.push('tipo de cliente');
+  if (c.direccion.startsWith('Sin dirección')) p.push('dirección de entrega');   // así entra desde la cartera importada
+  return p;
 }
 
 export const puedeFacturar = (c: { rfc: string | null; direccion_fiscal: string | null }) => !!c.rfc && !!c.direccion_fiscal;

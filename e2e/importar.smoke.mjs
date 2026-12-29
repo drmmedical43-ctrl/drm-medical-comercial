@@ -75,13 +75,14 @@ async function sesion(page, rol) {
   await page.getByRole('button', { name: '+ Nuevo cliente' }).click();
   ok(await page.getByText('Dirección fiscal', { exact: true }).count() === 0 && await page.getByRole('button', { name: /Agregar datos fiscales/ }).count() === 1, 'Alta de cliente: RFC y dirección fiscal no se piden (opcionales, se piden al facturar)');
   await page.locator('.campo', { hasText: 'Nombre o razón social *' }).locator('input').fill('Ya Era');
-  await page.locator('.campo', { hasText: 'Celular (WhatsApp) *' }).locator('input').fill('6691230000');
+  await page.locator('.campo', { hasText: 'Celular (WhatsApp) *' }).locator('input[inputmode="tel"]').fill('6691230000');
   await page.locator('.campo', { hasText: 'Dirección de entrega *' }).locator('input').fill('Calle Ya Era 1, Mazatlán');
   await page.getByRole('button', { name: 'Guardar cliente' }).click();
   await page.getByText('Indica si es un cliente nuevo').waitFor();
   ok(true, 'Pide elegir «Nuevo» o «Ya era cliente»');
   ok(await page.getByTestId('historial-form').count() === 0, 'Antes de elegir, no pide historial');
   await page.getByRole('button', { name: 'Nuevo (prospecto)' }).click();
+  await page.getByRole('button', { name: 'Persona física' }).click();
   ok(await page.getByTestId('historial-form').count() === 0, 'Un prospecto no lleva historial de compras');
   await page.getByRole('button', { name: 'Ya era cliente (base de datos)' }).click();
   await page.getByLabel('Veces que ha comprado').fill('12');

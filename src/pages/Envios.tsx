@@ -68,7 +68,7 @@ export default function Envios() {
             return (
               <div key={e.id} className="tarjeta">
                 <div className="fila entre">
-                  <div><b>{s?.folio}</b> · {c?.nombre}<div className="muted">{c?.direccion} · Tel. {c?.telefono}</div><div className="muted">Salió de almacén {fechaHora(e.enviado_en)}</div></div>
+                  <div><b>{s?.folio}</b> · {c?.nombre}<div className="muted">{c?.direccion} · Tel. {c?.telefono ?? '—'}</div><div className="muted">Salió de almacén {fechaHora(e.enviado_en)}</div></div>
                   {esEntrega && (
                     <label className="btn verde">
                       {subiendo === e.id ? 'Subiendo foto…' : '📷 Marcar entregado'}

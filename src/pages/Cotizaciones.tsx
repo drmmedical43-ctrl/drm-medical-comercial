@@ -104,6 +104,7 @@ function EditorCotizacion({ id, onSalir }: { id: number | null; onSalir: () => v
   async function guardar() {
     setError(''); setMsg('');
     if (!clienteId) return setError('Selecciona o registra el cliente.');
+    if (!datos?.clientes.find((c) => c.id === clienteId)?.telefono) return setError('Falta el celular del cliente: agrégalo arriba, en sus datos, para hacer la cotización.');
     if (renglones.length === 0) return setError('Agrega al menos un insumo.');
     const sinCant = renglones.find((r) => !r.cantidad);
     if (sinCant) return setError(`Pon la cantidad del código ${sinCant.codigo}.`);

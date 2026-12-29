@@ -234,7 +234,7 @@ function NuevaRenta({ equipo, ocupado, onCerrar, onListo }: { equipo: Equipo; oc
   }
   return (
     <Modal titulo={`Nueva renta · ${equipo.nombre}`} onCerrar={onCerrar} ancho>
-      <ClientePicker clientes={todos} valor={cliente} onCambio={(id) => setCliente(id || null)} onNuevo={(c) => { setLista([...todos, c]); setCliente(c.id); }} />
+      <ClientePicker clientes={todos} valor={cliente} onCambio={(id) => setCliente(id || null)} onNuevo={(c) => { setLista([...todos.filter((x) => x.id !== c.id), c]); setCliente(c.id); }} />
       <div className="rejilla">
         <div className="campo"><label htmlFor="nr-ini">Inicio</label><input id="nr-ini" type="date" value={ini} min={hoyMx()} onChange={(e) => setIni(e.target.value)} /></div>
         <div className="campo"><label htmlFor="nr-fin">Fin</label><input id="nr-fin" type="date" value={fin} min={ini || hoyMx()} onChange={(e) => setFin(e.target.value)} /></div>

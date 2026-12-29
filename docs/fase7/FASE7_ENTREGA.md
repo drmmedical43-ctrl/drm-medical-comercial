@@ -243,3 +243,13 @@ Pruebas: 29_casos_varios_puestos (28), e2e/puestos.smoke.mjs (12).
 - Todo queda en bitácora («cambio_tipo_cliente»).
 - Correr `36_pasar_prospecto_cliente.sql` después del 35, **antes** de publicar la app.
 Pruebas: 32_casos_prospecto_cliente (28), e2e/prospecto-cliente.smoke.mjs (12).
+
+## Ajuste: clínica u hospital / persona física, contacto y alta sin celular (script 37)
+- Al registrar un cliente o prospecto se elige **Clínica u hospital** o **Persona física**. Clínica pide con quién se tiene contacto y su puesto (RH, Doctor(a), Dueño(a), Ventas u Otro, que se escribe). Persona física queda igual que antes y toma sola el tipo fiscal PF.
+- «En este momento no tengo su celular»: se guarda sin celular, con la advertencia «⚠ Falta celular» en la lista y en la ficha.
+- Sin celular no se guarda una cotización, factura o remisión. Se agrega ahí mismo, en los datos del cliente, sin salir de la pantalla. También lo revisa la base.
+- Un celular ya capturado se cambia por otro, pero no se deja vacío.
+- La renta muestra la advertencia pero no se detiene. La importación por Excel sigue pidiendo celular.
+- Los clientes que ya estaban quedan sin tipo hasta que se elija en «Editar datos».
+- Correr `37_tipo_contacto_sin_celular.sql` después del 36, **antes** de publicar la app.
+Pruebas: 33_casos_tipo_contacto_celular (15), e2e/tipo-celular.smoke.mjs (16).

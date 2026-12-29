@@ -151,6 +151,7 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
   async function guardar() {
     setError('');
     if (!clienteId) return setError('Selecciona el cliente.');
+    if (!cliente?.telefono) return setError('Falta el celular del cliente: agrégalo arriba, en sus datos, para hacer la factura o remisión.');
     if (renglones.length === 0) return setError('Agrega al menos un insumo.');
     const sinCant = renglones.find((r) => !r.cantidad);
     if (sinCant) return setError(`Pon la cantidad del código ${sinCant.codigo}.`);
@@ -200,7 +201,7 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
       </div>
       {!cot && <SelectorProductos productos={datos.productos} onAgregar={agregar} />}
       <ClientePicker clientes={datos.clientes} valor={clienteId} bloqueado={!!cot}
-        onCambio={(i) => setClienteId(i || null)} onNuevo={(c: Cliente) => { setDatos({ ...datos, clientes: [...datos.clientes, c] }); setClienteId(c.id); }} />
+        onCambio={(i) => setClienteId(i || null)} onNuevo={(c: Cliente) => { setDatos({ ...datos, clientes: [...datos.clientes.filter((x) => x.id !== c.id), c] }); setClienteId(c.id); }} />
 
       <div className="tarjeta">
         <div className="fila" style={{ marginBottom: 10 }}>
@@ -279,7 +280,7 @@ function DatosFiscales({ cliente, onGuardado }: { cliente: Cliente; onGuardado: 
   const [f, setF] = useState({ tipo_persona: cliente.tipo_persona ?? '', rfc: cliente.rfc ?? '', direccion_fiscal: cliente.direccion_fiscal ?? '' });
   const [error, setError] = useState(''); const [guardando, setGuardando] = useState(false);
   async function guardar() {
-    const errs = validaCliente({ nombre: cliente.nombre, telefono: cliente.telefono, direccion: cliente.direccion, correo: cliente.correo ?? '', ...f, tipo_persona: f.tipo_persona as TipoPersona | '' });
+    const errs = validaCliente({ nombre: cliente.nombre, telefono: cliente.telefono ?? '', sin_celular: !cliente.telefono, direccion: cliente.direccion, correo: cliente.correo ?? '', ...f, tipo_persona: f.tipo_persona as TipoPersona | '' });
     if (!f.rfc.trim()) errs.unshift('Captura el RFC.');
     if (f.direccion_fiscal.trim().length < 5) errs.push('Captura la dirección fiscal.');
     if (errs.length) { setError(errs.join(' ')); return; }

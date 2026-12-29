@@ -6,9 +6,12 @@ export interface Perfil { id: string; nombre: string; usuario: string | null; ro
 }
 
 export type TipoPersona = 'PF' | 'PM';
+export type TipoCliente = 'clinica' | 'persona';
 export interface Cliente {
-  id: number; nombre: string; tipo_persona: TipoPersona | null; telefono: string; correo: string | null;
+  id: number; nombre: string; tipo_persona: TipoPersona | null; /** null = se guardó sin celular (script 37). */ telefono: string | null; correo: string | null;
   direccion: string; rfc: string | null; direccion_fiscal: string | null; vendedor_id: string | null; activo: boolean; creado_en: string; prospecto?: boolean;
+  /** Script 37. Los clientes anteriores no lo traen hasta que se editan. */
+  tipo_cliente?: TipoCliente | null; contacto_nombre?: string | null; contacto_puesto?: string | null;
   compras_previas?: number | null; monto_facturado_previo?: number | null;
 }
 

@@ -10,7 +10,11 @@ export function validaRFC(rfc: string): boolean {
   return d.getUTCFullYear() === anio && d.getUTCMonth() === mm - 1 && d.getUTCDate() === dd;
 }
 
+export const celularValido = (t: string) => { const n = t.replace(/\D/g, '').length; return n >= 10 && n <= 13; };
+
 export interface DatosCliente {
+  /** Se guarda sin celular por ahora; se pide al cotizar o facturar. */
+  sin_celular?: boolean;
   nombre: string; tipo_persona: TipoPersona | ''; telefono: string; correo: string; direccion: string; rfc: string; direccion_fiscal: string;
 }
 
@@ -21,8 +25,7 @@ export interface DatosCliente {
 export function validaCliente(c: DatosCliente): string[] {
   const e: string[] = [];
   if (c.nombre.trim().length < 2) e.push('Falta el nombre.');
-  const dig = c.telefono.replace(/\D/g, '').length;
-  if (dig < 10 || dig > 13) e.push('El teléfono debe tener 10 dígitos.');
+  if (!c.sin_celular && !celularValido(c.telefono)) e.push('El teléfono debe tener 10 dígitos.');
   if (c.direccion.trim().length < 5) e.push('Falta la dirección.');
   if (c.rfc.trim() && !validaRFC(c.rfc)) e.push('RFC inválido: revisa formato y fecha (AAMMDD).');
   if (c.rfc.trim() && c.direccion_fiscal.trim().length < 5) e.push('Con RFC, captura también la dirección fiscal.');

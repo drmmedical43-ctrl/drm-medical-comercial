@@ -1,0 +1,159 @@
+// Clínica/hospital o persona física, contacto y alta sin celular (script 37).
+// Uso: PW=<ruta playwright> node e2e/tipo-celular.smoke.mjs <url> <carpeta-capturas>
+const { chromium } = await import(process.env.PW ?? 'playwright');
+const [, , BASE, OUT] = process.argv;
+const YO = '00000000-0000-0000-0000-0000000000b1';
+const perfiles = [{ id: YO, nombre: 'Vendedora Prueba', usuario: 'v', rol: 'vendedor', activo: true, creado_en: '2026-12-01' }];
+const productos = [{ codigo: 620, nombre: 'Insumo de prueba', precio_lista: 400, venta_usd_ref: null, descuento_distribuidores_pct: null, stock: 50, stock_minimo: 5, activo: true, actualizado_en: '2026-12-01' }];
+const resultados = []; const ok = (c, t) => resultados.push(`${c ? 'PASA ' : 'FALLA'}  ${t}`);
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const clientes = []; const cotizaciones = [];
+const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+page.setDefaultTimeout(8000);
+const caidas = []; page.on('pageerror', (e) => caidas.push(e.message));
+await page.route('**/auth/v1/**', (r) => r.fulfill({ json: {} }));
+await page.route('**/functions/v1/**', (r) => r.fulfill({ json: { ok: false } }));
+await page.route('**/rest/v1/**', (r) => {
+  const req = r.request(); const u = new URL(req.url()); const t = u.pathname.split('/').pop(); const m = req.method();
+  const one = (req.headers()['accept'] ?? '').includes('vnd.pgrst.object');
+  const send = (x) => r.fulfill({ json: one ? x[0] ?? null : x });
+  if (t === 'papeleria_estado') return r.fulfill({ json: [{ tipo_persona: null, faltantes: [], completa: false }] });
+  if (t === 'marcar_cliente_existente') { const c = clientes.find((x) => x.id === req.postDataJSON().p_id); c.prospecto = false; return r.fulfill({ json: c }); }
+  if (t === 'guardar_cotizacion') { cotizaciones.push(req.postDataJSON()); return r.fulfill({ status: 400, json: { message: 'fin de la prueba' } }); }
+  if (u.pathname.includes('/rpc/')) return r.fulfill({ json: null });
+  if (t === 'clientes' && m === 'POST') { const c = { id: clientes.length + 1, vendedor_id: YO, activo: true, prospecto: true, creado_en: '2026-12-29', compras_previas: null, monto_facturado_previo: null, ...req.postDataJSON() }; clientes.push(c); return send([c]); }
+  if (t === 'clientes' && m === 'PATCH') { const c = clientes.find((x) => `eq.${x.id}` === u.searchParams.get('id')); Object.assign(c, req.postDataJSON()); return send([c]); }
+  if (t === 'clientes') return send(clientes);
+  if (t === 'perfiles') return send(perfiles);
+  if (t === 'productos') return send(productos);
+  return send([]);
+});
+await page.addInitScript((s) => localStorage.setItem('sb-zatoysspzhtpzfobzrzy-auth-token', JSON.stringify(s)),
+  { access_token: 'x', refresh_token: 'x', token_type: 'bearer', expires_in: 360000, expires_at: Math.floor(Date.now() / 1000) + 360000, user: { id: YO, aud: 'authenticated', role: 'authenticated', email: 'v@prueba.mx' } });
+
+const campo = (f, t) => f.locator('.campo', { hasText: t }).locator('input').first();
+const guardar = (f) => f.getByRole('button', { name: 'Guardar cliente' }).click();
+await page.goto(BASE + '/clientes');
+
+// Captura del formulario lleno
+await page.getByRole('button', { name: '+ Nuevo cliente' }).click();
+let f = page.getByRole('dialog', { name: 'Nuevo cliente' });
+await f.getByRole('button', { name: 'Nuevo (prospecto)' }).click();
+await f.getByRole('button', { name: 'Clínica u hospital' }).click();
+await campo(f, 'Nombre de la clínica').fill('Clínica Betesda');
+await f.getByLabel('¿Con quién tienes contacto? *').fill('Raúl Camacho');
+await f.getByLabel('Puesto del contacto *').selectOption('Doctor(a)');
+await f.getByLabel('En este momento no tengo su celular').check();
+await page.screenshot({ path: `${OUT}/39_alta_clinica_sin_celular.png`, fullPage: true });
+await f.getByRole('button', { name: 'Cancelar' }).click();
+
+// Clínica, prospecto, sin celular
+await page.getByRole('button', { name: '+ Nuevo cliente' }).click();
+f = page.getByRole('dialog', { name: 'Nuevo cliente' });
+await f.getByRole('button', { name: 'Nuevo (prospecto)' }).click();
+ok(await f.getByLabel('¿Con quién tienes contacto? *').count() === 0, 'Antes de elegir clínica no sale el contacto');
+await campo(f, 'Nombre o razón social').fill('Clínica Betesda');
+await campo(f, 'Dirección de entrega').fill('Calle Ejemplo 1, Mazatlán');
+await f.getByLabel('En este momento no tengo su celular').check();
+await guardar(f);
+await f.getByText('Indica si es clínica u hospital, o persona física.').waitFor();
+ok(clientes.length === 0, 'Pide elegir clínica/hospital o persona física');
+await f.getByRole('button', { name: 'Clínica u hospital' }).click();
+await guardar(f);
+await f.getByText('Falta el nombre de tu contacto').waitFor();
+ok(await f.getByText('Falta el puesto de tu contacto.').isVisible() && clientes.length === 0, 'Clínica: pide nombre y puesto del contacto');
+await f.getByLabel('¿Con quién tienes contacto? *').fill('Raúl Camacho');
+await f.getByLabel('Puesto del contacto *').selectOption('Doctor(a)');
+ok(await f.getByText('Se guarda sin celular').isVisible(), 'Sin celular: advierte que habrá que agregarlo');
+await guardar(f);
+await f.waitFor({ state: 'detached' });
+ok(clientes[0].telefono === null && clientes[0].tipo_cliente === 'clinica' && clientes[0].contacto_nombre === 'Raúl Camacho' && clientes[0].contacto_puesto === 'Doctor(a)', 'Se guarda sin celular, con contacto y puesto');
+
+// Persona física, ya era cliente
+await page.getByRole('button', { name: '+ Nuevo cliente' }).click();
+f = page.getByRole('dialog', { name: 'Nuevo cliente' });
+await f.getByRole('button', { name: 'Ya era cliente (base de datos)' }).click();
+await f.getByRole('button', { name: 'Persona física' }).click();
+ok(await f.getByLabel('¿Con quién tienes contacto? *').count() === 0, 'Persona física: no pide contacto');
+await campo(f, 'Nombre o razón social').fill('Dra. Ejemplo');
+await campo(f, 'Dirección de entrega').fill('Calle Ejemplo 2, Mazatlán');
+await f.getByLabel('En este momento no tengo su celular').check();
+await f.locator('input[inputmode="tel"]').fill('6691112233');
+ok(!await f.getByLabel('En este momento no tengo su celular').isChecked(), 'Si escribe el celular, la casilla se quita sola');
+await f.getByLabel('En este momento no tengo su celular').check();
+await guardar(f);
+await f.waitFor({ state: 'detached' });
+ok(clientes[1].prospecto === false && clientes[1].telefono === null && clientes[1].tipo_persona === 'PF' && clientes[1].contacto_nombre === null, 'Cliente que ya existía también se guarda sin celular');
+await page.locator('tr.clic', { hasText: 'Dra. Ejemplo' }).getByText('Falta celular').waitFor();
+await page.locator('input.caja').first().fill('dra');
+ok(await page.locator('tr.clic').count() === 1, 'La lista marca «Falta celular» y el buscador funciona sin teléfono');
+
+// Cotización: no deja sin celular y se agrega ahí mismo
+await page.goto(BASE + '/cotizaciones');
+await page.getByRole('button', { name: /Nueva cotización/ }).click();
+await page.getByPlaceholder('Buscar cliente (nombre, RFC o teléfono)…').fill('betesda');
+await page.locator('.res', { hasText: 'Clínica Betesda' }).click();
+await page.getByTestId('falta-celular').waitFor();
+await page.getByRole('button', { name: 'En espera' }).click();
+await page.getByRole('button', { name: 'Guardar cotización' }).click();
+await page.getByText('Falta el celular del cliente').waitFor();
+ok(cotizaciones.length === 0, 'Cotización: no se guarda sin celular');
+await page.getByTestId('falta-celular').scrollIntoViewIfNeeded();
+await page.screenshot({ path: `${OUT}/40_cotizacion_falta_celular.png` });
+await page.getByLabel('Celular de Clínica Betesda').fill('669');
+await page.getByRole('button', { name: 'Guardar celular' }).click();
+await page.getByText('El celular debe tener 10 dígitos.').waitFor();
+ok(clientes[0].telefono === null, 'Un celular incompleto no se guarda');
+await page.getByLabel('Celular de Clínica Betesda').fill('6691112233');
+await page.getByRole('button', { name: 'Guardar celular' }).click();
+await page.getByTestId('falta-celular').waitFor({ state: 'detached' });
+await page.getByRole('button', { name: 'Guardar cotización' }).click();
+await page.getByText('Agrega al menos un insumo.').waitFor();
+ok(clientes[0].telefono === '6691112233', 'Al agregarlo ahí mismo, desaparece la advertencia y deja seguir');
+
+// Solicitud (factura o remisión)
+await page.goto(BASE + '/solicitudes');
+await page.getByRole('button', { name: '+ Solicitud sin cotización' }).click();
+await page.getByPlaceholder('Buscar cliente (nombre, RFC o teléfono)…').fill('dra');
+await page.locator('.res', { hasText: 'Dra. Ejemplo' }).click();
+await page.getByRole('button', { name: 'Guardar solicitud' }).click();
+await page.getByText('Falta el celular del cliente').waitFor();
+ok(true, 'Factura o remisión: tampoco se guarda sin celular');
+
+// Ficha y edición
+await page.goto(BASE + '/clientes');
+await page.locator('tr.clic', { hasText: 'Dra. Ejemplo' }).click();
+await page.getByLabel('Celular de Dra. Ejemplo').fill('6694445566');
+await page.getByRole('button', { name: 'Guardar celular' }).click();
+await page.getByText('Celular guardado.').first().waitFor();
+ok(clientes[1].telefono === '6694445566' && await page.getByTestId('falta-celular').count() === 0, 'Ficha: se agrega el celular y se quita la advertencia');
+await page.getByRole('button', { name: 'Editar datos' }).click();
+f = page.getByRole('dialog', { name: 'Editar cliente' });
+ok(await f.getByLabel('En este momento no tengo su celular').count() === 0, 'Editar: con celular capturado ya no ofrece dejarlo vacío');
+await f.getByRole('button', { name: 'Cancelar' }).click();
+
+// Cliente que ya estaba antes del script 37: se le elige tipo, contacto y puesto
+clientes.push({ id: 3, nombre: 'Hospital Anterior', telefono: '6690001122', direccion: 'Calle Ejemplo 3, Mazatlán', correo: null, rfc: null, direccion_fiscal: null, tipo_persona: 'PM', tipo_cliente: null, contacto_nombre: null, contacto_puesto: null, vendedor_id: YO, activo: true, prospecto: false, creado_en: '2026-12-10', compras_previas: null, monto_facturado_previo: null });
+await page.goto(BASE + '/clientes');
+await page.locator('tr.clic', { hasText: 'Hospital Anterior' }).click();
+await page.getByRole('button', { name: 'Elegir clínica o persona física' }).click();
+f = page.getByRole('dialog', { name: 'Editar cliente' });
+await f.getByRole('button', { name: 'Clínica u hospital' }).click();
+await f.getByLabel('¿Con quién tienes contacto? *').fill('Ana Ejemplo');
+await f.getByLabel('Puesto del contacto *').selectOption('Otro');
+await f.getByLabel('¿Cuál puesto?').fill('Compras');
+await page.screenshot({ path: `${OUT}/41_editar_cliente_anterior.png` });
+await guardar(f);
+await f.waitFor({ state: 'detached' });
+ok(clientes[2].tipo_cliente === 'clinica' && clientes[2].contacto_nombre === 'Ana Ejemplo' && clientes[2].contacto_puesto === 'Compras' && clientes[2].telefono === '6690001122' && clientes[2].tipo_persona === 'PM', 'Cliente que ya estaba: se le pone clínica, contacto y puesto sin perder sus datos');
+await page.getByRole('dialog', { name: 'Hospital Anterior' }).getByRole('button', { name: 'Editar datos' }).click();
+f = page.getByRole('dialog', { name: 'Editar cliente' });
+ok(await f.getByLabel('¿Cuál puesto?').inputValue() === 'Compras', 'Al volver a editar, trae el contacto y el puesto guardados');
+await f.getByRole('button', { name: 'Persona física' }).click();
+await guardar(f);
+await f.waitFor({ state: 'detached' });
+ok(clientes[2].tipo_cliente === 'persona' && clientes[2].contacto_nombre === null, 'También se puede cambiar a persona física');
+ok(caidas.length === 0, `Sin errores de la app ${caidas.join(' | ')}`);
+await browser.close();
+console.log(resultados.join('\n'));
+if (resultados.some((r) => r.startsWith('FALLA'))) process.exit(1);

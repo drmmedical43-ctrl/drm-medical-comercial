@@ -116,7 +116,7 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
         </div>
       )}
       <div className="rejilla-2">
-        <div><div className="muted">Cliente</div><b>{cliente.nombre}</b><div className="muted">{cliente.rfc ?? 'Sin RFC'} · {cliente.telefono}</div><div className="muted">{cliente.direccion}</div></div>
+        <div><div className="muted">Cliente</div><b>{cliente.nombre}</b><div className="muted">{cliente.rfc ?? 'Sin RFC'} · {cliente.telefono ?? 'sin celular'}</div><div className="muted">{cliente.direccion}</div></div>
         <div><div className="muted">Pago</div>{s.metodo_pago ?? '—'} · {formasPago(s) ?? '—'}{s.uso_cfdi && <div className="muted">CFDI: {s.uso_cfdi}</div>}
           {s.con_credito && <div className="muted">Anticipo {pesos(s.anticipo)} · Financiado <b>{pesos(s.monto_financiado)}</b></div>}</div>
         {cirugia && <div><div className="muted">Procedimiento</div><b>{fecha(s.fecha_procedimiento)}</b><div className="muted">{s.notas_procedimiento}</div></div>}

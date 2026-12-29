@@ -13,6 +13,7 @@ export function mensajeError(e: unknown): string {
   const m = (e as { message?: string })?.message ?? String(e);
   if (m.includes('clientes_rfc_check')) return 'RFC inválido: revisa formato y fecha (AAMMDD).';
   if (m.includes('clientes_telefono_check')) return 'El teléfono debe tener 10 dígitos.';
+  if (m.includes('clientes_contacto_check')) return 'Clínica u hospital: falta el nombre del contacto y su puesto.';
   if (m.includes('clientes_direccion_check')) return 'Falta la dirección.';
   if (m.includes('clientes_correo_check')) return 'Correo inválido.';
   if (m.includes('clientes_rfc_unico')) return 'Ya existe un cliente con ese RFC.';

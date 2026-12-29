@@ -3,10 +3,13 @@ import type { Cliente } from '../lib/types';
 import { puedeFacturar } from '../lib/rfc';
 import Modal from './Modal';
 import ClienteForm from './ClienteForm';
+import AgregarCelular from './AgregarCelular';
 
 /** Selecciona un cliente existente o registra uno nuevo. */
 export default function ClientePicker({ clientes, valor, onCambio, onNuevo, bloqueado }: {
-  clientes: Cliente[]; valor: number | null; onCambio: (id: number) => void; onNuevo: (c: Cliente) => void; bloqueado?: boolean;
+  clientes: Cliente[]; valor: number | null; onCambio: (id: number) => void;
+  /** Cliente recién registrado, o el elegido con su celular ya agregado: reemplaza al de la lista con el mismo id. */
+  onNuevo: (c: Cliente) => void; bloqueado?: boolean;
 }) {
   const [busca, setBusca] = useState('');
   const [nuevo, setNuevo] = useState(false);
@@ -14,16 +17,18 @@ export default function ClientePicker({ clientes, valor, onCambio, onNuevo, bloq
   const filtrados = useMemo(() => {
     const t = busca.trim().toLowerCase();
     if (!t) return [];
-    return clientes.filter((c) => c.nombre.toLowerCase().includes(t) || (c.rfc ?? '').toLowerCase().includes(t) || c.telefono.includes(t)).slice(0, 8);
+    return clientes.filter((c) => c.nombre.toLowerCase().includes(t) || (c.rfc ?? '').toLowerCase().includes(t) || (c.telefono ?? '').includes(t)).slice(0, 8);
   }, [busca, clientes]);
 
   return (
     <div className="tarjeta celeste" style={{ marginBottom: 12 }}>
       {sel ? (
+        <>
         <div className="fila entre">
           <div>
             <div className="titulo" style={{ fontSize: '1rem' }}>{sel.nombre}</div>
-            <div className="muted">{sel.rfc ? <>RFC <b>{sel.rfc}</b></> : 'Sin RFC: solo remisión de contado'} · Tel. {sel.telefono}</div>
+            <div className="muted">{sel.rfc ? <>RFC <b>{sel.rfc}</b></> : 'Sin RFC: solo remisión de contado'}{sel.telefono && <> · Tel. {sel.telefono}</>}</div>
+            {sel.contacto_nombre && <div className="muted">Contacto: {sel.contacto_nombre} ({sel.contacto_puesto})</div>}
             {sel.direccion_fiscal && <div className="muted">Dirección fiscal: {sel.direccion_fiscal}</div>}
           </div>
           <div className="fila">
@@ -32,6 +37,8 @@ export default function ClientePicker({ clientes, valor, onCambio, onNuevo, bloq
             {!bloqueado && <button className="btn sec chico" onClick={() => onCambio(0)}>Cambiar cliente</button>}
           </div>
         </div>
+        {!sel.telefono && <AgregarCelular key={sel.id} cliente={sel} onGuardado={onNuevo} />}
+        </>
       ) : (
         <div>
           <div className="fila" style={{ flexWrap: 'nowrap' }}>

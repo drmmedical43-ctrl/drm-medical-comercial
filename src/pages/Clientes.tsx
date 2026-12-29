@@ -6,8 +6,9 @@ import { esDireccion, tieneRol } from '../lib/permisos';
 import { puedeFacturar } from '../lib/rfc';
 import type { CambioTipoCliente, Cliente, Perfil } from '../lib/types';
 import Modal from '../components/Modal';
-import ClienteForm from '../components/ClienteForm';
+import ClienteForm, { TIPO_CLIENTE } from '../components/ClienteForm';
 import CambiosPorConfirmar from '../components/CambiosPorConfirmar';
+import AgregarCelular from '../components/AgregarCelular';
 import Expediente from '../components/Expediente';
 import ImportarExcel from '../components/ImportarExcel';
 import { COLUMNAS_CLIENTES } from '../lib/importarTablas';
@@ -32,7 +33,7 @@ export default function Clientes() {
   const filas = useMemo(() => {
     if (!datos) return [];
     const t = busca.toLowerCase();
-    return datos.clientes.filter((c) => (c.prospecto ?? false) === verProspectos).filter((c) => !t || c.nombre.toLowerCase().includes(t) || (c.rfc ?? '').toLowerCase().includes(t) || c.telefono.includes(t));
+    return datos.clientes.filter((c) => (c.prospecto ?? false) === verProspectos).filter((c) => !t || c.nombre.toLowerCase().includes(t) || (c.rfc ?? '').toLowerCase().includes(t) || (c.telefono ?? '').includes(t) || (c.contacto_nombre ?? '').toLowerCase().includes(t));
   }, [datos, busca, verProspectos]);
 
   if (error && !datos) return <div className="errores">No se pudieron cargar los clientes: {error}</div>;
@@ -80,7 +81,7 @@ export default function Clientes() {
         </div>
       )}
       {verProspectos && <p className="muted">Prospectos: clientes con cotización que aún no tienen un pedido confirmado. Pasan a Clientes cuando Cobranza acepta su pedido de contado o se autoriza uno financiado. Si ya era cliente, en «Editar datos» está «Pasar a clientes» (lo confirma el gerente).</p>}
-      <div className="tarjeta"><input className="caja" placeholder="Buscar por nombre, RFC o teléfono…" value={busca} onChange={(e) => setBusca(e.target.value)} /></div>
+      <div className="tarjeta"><input className="caja" placeholder="Buscar por nombre, contacto, RFC o teléfono…" value={busca} onChange={(e) => setBusca(e.target.value)} /></div>
       <div className="tarjeta tabla-caja">
         <table className="tabla">
           <thead><tr><th>Nombre</th><th>RFC</th><th>Teléfono</th><th>Venta</th>{dir && <th>Vendedor</th>}</tr></thead>
@@ -91,8 +92,9 @@ export default function Clientes() {
               return (
                 <tr key={c.id} className="clic" onClick={() => { setMsg(''); setDetalle(c); }}>
                   <td><b>{c.nombre}</b>{c.tipo_persona && <span className="muted"> · {c.tipo_persona}</span>}
-                    {pendiente(c) && <span className="etiqueta en_espera" style={{ marginLeft: 6 }}>Por pasar a {pendiente(c)!.a_prospecto ? 'prospectos' : 'clientes'}</span>}</td>
-                  <td>{c.rfc ?? <span className="muted">sin RFC</span>}</td><td>{c.telefono}</td>
+                    {pendiente(c) && <span className="etiqueta en_espera" style={{ marginLeft: 6 }}>Por pasar a {pendiente(c)!.a_prospecto ? 'prospectos' : 'clientes'}</span>}
+                    {c.contacto_nombre && <div className="muted">Contacto: {c.contacto_nombre} ({c.contacto_puesto})</div>}</td>
+                  <td>{c.rfc ?? <span className="muted">sin RFC</span>}</td><td>{c.telefono ?? <span className="etiqueta en_espera">⚠ Falta celular</span>}</td>
                   <td>{puedeFacturar(c) ? <span className="etiqueta factura">Factura o remisión</span> : <span className="etiqueta remision">Solo remisión (contado)</span>}</td>
                   {dir && <td>{v?.nombre || v?.usuario || '—'} {v && !v.activo && <span className="etiqueta cancelada">baja</span>}</td>}
                 </tr>
@@ -105,9 +107,13 @@ export default function Clientes() {
       {detalle && (
         <Modal titulo={detalle.nombre} onCerrar={() => setDetalle(null)} ancho>
           {msg && <div className="exito">{msg}</div>}
+          {!detalle.telefono && <AgregarCelular cliente={detalle} onGuardado={puedeEditar ? (c) => { setDetalle(c); recargar(); setMsg('Celular guardado.'); } : undefined} />}
           <div className="rejilla-2">
             <div><div className="muted">RFC</div><b>{detalle.rfc ?? 'Sin RFC (contado, solo remisión)'}</b></div>
-            <div><div className="muted">Teléfono</div><b>{detalle.telefono}</b></div>
+            <div><div className="muted">Teléfono</div><b>{detalle.telefono ?? 'Sin celular'}</b></div>
+            <div><div className="muted">Tipo de cliente</div>{detalle.tipo_cliente ? TIPO_CLIENTE[detalle.tipo_cliente]
+              : <>Sin definir{puedeEditar && <button className="btn sec chico" style={{ marginLeft: 8 }} onClick={() => setEditar(detalle)}>Elegir clínica o persona física</button>}</>}</div>
+            {detalle.contacto_nombre && <div><div className="muted">Contacto</div><b>{detalle.contacto_nombre}</b> · {detalle.contacto_puesto}</div>}
             <div><div className="muted">Dirección de entrega</div>{detalle.direccion}</div>
             <div><div className="muted">Dirección fiscal</div>{detalle.direccion_fiscal ?? '—'}</div>
             <div><div className="muted">Correo</div>{detalle.correo ?? '—'}</div>

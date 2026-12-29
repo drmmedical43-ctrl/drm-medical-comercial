@@ -257,3 +257,9 @@ Pruebas: 33_casos_tipo_contacto_celular (17), e2e/tipo-celular.smoke.mjs (22).
 - «Guardar sin celular por ahora» sale en todas las altas y también al editar un cliente que ya tenía celular (antes ahí no salía). Alerta: «Debes registrar el celular para hacer cotizaciones y solicitudes».
 - Una cotización en espera cuyo cliente quedó sin celular no se confirma hasta agregarlo; sí se puede cancelar.
 - Correr `38_quitar_celular.sql` después del 37. La app se puede publicar antes o después: sin el 38, solo falla quitar un celular ya capturado.
+
+## Ajuste: información pendiente de clientes (sin script)
+- Un cliente con RFC y sin dirección fiscal ya se puede guardar. Queda la alerta; la dirección fiscal se sigue pidiendo para facturar o dar crédito.
+- Clientes: la burbuja «⚠ Información pendiente» dice cuántos hay entre clientes y prospectos; al dar clic la lista muestra solo esos, con lo que le falta a cada uno. En la ficha, «Completar» abre «Editar datos».
+- Cuenta como pendiente: celular, dirección fiscal (si hay RFC), RFC (si hay dirección fiscal), tipo de cliente sin definir y dirección de entrega (los que entraron de la cartera sin ella). No tener RFC no cuenta: el de contado no lo necesita.
+Pruebas: e2e/tipo-celular.smoke.mjs (29).

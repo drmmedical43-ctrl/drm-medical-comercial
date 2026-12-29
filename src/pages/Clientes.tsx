@@ -3,7 +3,7 @@ import { supabase, mensajeError } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { cargarCambiosTipo, cargarClientes, cargarPerfiles, useCarga } from '../lib/datos';
 import { esDireccion, tieneRol } from '../lib/permisos';
-import { puedeFacturar } from '../lib/rfc';
+import { infoPendiente, puedeFacturar } from '../lib/rfc';
 import type { CambioTipoCliente, Cliente, Perfil } from '../lib/types';
 import Modal from '../components/Modal';
 import ClienteForm, { TIPO_CLIENTE } from '../components/ClienteForm';
@@ -28,18 +28,24 @@ export default function Clientes() {
   const [msg, setMsg] = useState('');
   const [eliminar, setEliminar] = useState<Cliente | null>(null);
   const [verProspectos, setVerProspectos] = useState(false);
+  const [soloPendientes, setSoloPendientes] = useState(false);
   const veProspectos = dir || tieneRol(perfil, 'vendedor');
 
   const filas = useMemo(() => {
     if (!datos) return [];
     const t = busca.toLowerCase();
-    return datos.clientes.filter((c) => (c.prospecto ?? false) === verProspectos).filter((c) => !t || c.nombre.toLowerCase().includes(t) || (c.rfc ?? '').toLowerCase().includes(t) || (c.telefono ?? '').includes(t) || (c.contacto_nombre ?? '').toLowerCase().includes(t));
-  }, [datos, busca, verProspectos]);
+    return datos.clientes.filter((c) => (c.prospecto ?? false) === verProspectos).filter((c) => !soloPendientes || infoPendiente(c).length > 0).filter((c) => !t || c.nombre.toLowerCase().includes(t) || (c.rfc ?? '').toLowerCase().includes(t) || (c.telefono ?? '').includes(t) || (c.contacto_nombre ?? '').toLowerCase().includes(t));
+  }, [datos, busca, verProspectos, soloPendientes]);
 
   if (error && !datos) return <div className="errores">No se pudieron cargar los clientes: {error}</div>;
   // Al recargar se conserva lo que ya estaba en pantalla (una ventana abierta no pierde lo escrito).
   if (!datos) return <div className="cargando">Cargando clientes…</div>;
   const vendedor = (id: string | null) => datos.perfiles.find((p) => p.id === id);
+
+  const conPendientes = datos.clientes.filter((c) => infoPendiente(c).length > 0);
+  // Con el filtro puesto, las pestañas cuentan solo los que tienen información pendiente.
+  const contados = soloPendientes ? conPendientes : datos.clientes;
+  const otrosPendientes = (c: Cliente) => infoPendiente(c).filter((x) => x !== 'celular');   // el celular lleva su propia alerta
 
   const pendiente = (c: Cliente) => datos.cambios.find((k) => k.cliente_id === c.id && k.estado === 'pendiente');
 
@@ -74,10 +80,16 @@ export default function Clientes() {
       {msg && <div className="exito">{msg}</div>}
       {dir && <ClientesDeBajas clientes={datos.clientes} perfiles={datos.perfiles} onListo={(m) => { setMsg(m); recargar(); }} />}
       {dir && <CambiosPorConfirmar cambios={datos.cambios} clientes={datos.clientes} perfiles={datos.perfiles} onListo={(m) => { setMsg(m); recargar(); }} />}
+      {(conPendientes.length > 0 || soloPendientes) && (
+        <div style={{ margin: '12px 0' }}>
+          <button className={`burbuja ${soloPendientes ? 'activa' : ''}`} aria-pressed={soloPendientes} onClick={() => setSoloPendientes(!soloPendientes)}>
+            ⚠ Información pendiente <b>{conPendientes.length}</b>{soloPendientes && <span> · ✕ Ver todos</span>}</button>
+        </div>
+      )}
       {veProspectos && (
         <div className="segmentos" style={{ marginBottom: 8 }}>
-          <button className={!verProspectos ? 'activo' : ''} onClick={() => setVerProspectos(false)}>Clientes ({datos.clientes.filter((c) => !c.prospecto).length})</button>
-          <button className={verProspectos ? 'activo' : ''} onClick={() => setVerProspectos(true)}>Prospectos ({datos.clientes.filter((c) => c.prospecto).length})</button>
+          <button className={!verProspectos ? 'activo' : ''} onClick={() => setVerProspectos(false)}>Clientes ({contados.filter((c) => !c.prospecto).length})</button>
+          <button className={verProspectos ? 'activo' : ''} onClick={() => setVerProspectos(true)}>Prospectos ({contados.filter((c) => c.prospecto).length})</button>
         </div>
       )}
       {verProspectos && <p className="muted">Prospectos: clientes con cotización que aún no tienen un pedido confirmado. Pasan a Clientes cuando Cobranza acepta su pedido de contado o se autoriza uno financiado. Si ya era cliente, en «Editar datos» está «Pasar a clientes» (lo confirma el gerente).</p>}
@@ -86,14 +98,15 @@ export default function Clientes() {
         <table className="tabla">
           <thead><tr><th>Nombre</th><th>RFC</th><th>Teléfono</th><th>Venta</th>{dir && <th>Vendedor</th>}</tr></thead>
           <tbody>
-            {filas.length === 0 && <tr><td colSpan={5} className="muted">{verProspectos ? 'Sin prospectos.' : 'Sin clientes.'}</td></tr>}
+            {filas.length === 0 && <tr><td colSpan={5} className="muted">{verProspectos ? 'Sin prospectos' : 'Sin clientes'}{soloPendientes ? ' con información pendiente' : ''}.</td></tr>}
             {filas.map((c) => {
               const v = vendedor(c.vendedor_id);
               return (
                 <tr key={c.id} className="clic" onClick={() => { setMsg(''); setDetalle(c); }}>
                   <td><b>{c.nombre}</b>{c.tipo_persona && <span className="muted"> · {c.tipo_persona}</span>}
                     {pendiente(c) && <span className="etiqueta en_espera" style={{ marginLeft: 6 }}>Por pasar a {pendiente(c)!.a_prospecto ? 'prospectos' : 'clientes'}</span>}
-                    {c.contacto_nombre && <div className="muted">Contacto: {c.contacto_nombre} ({c.contacto_puesto})</div>}</td>
+                    {c.contacto_nombre && <div className="muted">Contacto: {c.contacto_nombre} ({c.contacto_puesto})</div>}
+                    {otrosPendientes(c).length > 0 && <div className="falta">⚠ Falta: {otrosPendientes(c).join(', ')}</div>}</td>
                   <td>{c.rfc ?? <span className="muted">sin RFC</span>}</td><td>{c.telefono ?? <span className="etiqueta en_espera">⚠ Falta celular</span>}</td>
                   <td>{puedeFacturar(c) ? <span className="etiqueta factura">Factura o remisión</span> : <span className="etiqueta remision">Solo remisión (contado)</span>}</td>
                   {dir && <td>{v?.nombre || v?.usuario || '—'} {v && !v.activo && <span className="etiqueta cancelada">baja</span>}</td>}
@@ -107,6 +120,10 @@ export default function Clientes() {
       {detalle && (
         <Modal titulo={detalle.nombre} onCerrar={() => setDetalle(null)} ancho>
           {msg && <div className="exito">{msg}</div>}
+          {otrosPendientes(detalle).length > 0 && (
+            <div className="aviso fila entre" data-testid="info-pendiente"><span><b>⚠ Información pendiente:</b> {otrosPendientes(detalle).join(', ')}.</span>
+              {puedeEditar && <button className="btn chico" onClick={() => setEditar(detalle)}>Completar</button>}</div>
+          )}
           {!detalle.telefono && <AgregarCelular cliente={detalle} onGuardado={puedeEditar ? (c) => { setDetalle(c); recargar(); setMsg('Celular guardado.'); } : undefined} />}
           <div className="rejilla-2">
             <div><div className="muted">RFC</div><b>{detalle.rfc ?? 'Sin RFC (contado, solo remisión)'}</b></div>

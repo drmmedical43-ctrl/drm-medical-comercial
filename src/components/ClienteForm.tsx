@@ -163,7 +163,8 @@ export default function ClienteForm({ inicial, cambios, onCambioTipo, onGuardado
         <div className="rejilla-2">
           <div className={`campo ${rfcMal ? 'invalido' : ''}`}><label>RFC</label><input value={f.rfc} onChange={(e) => setF({ ...f, rfc: e.target.value.toUpperCase() })} maxLength={13} />
             <span className="ayuda">{rfcMal ? 'Formato o fecha inválidos' : '12 (moral) o 13 (física) caracteres'}</span></div>
-          <div className="campo"><label>Dirección fiscal</label><input value={f.direccion_fiscal} onChange={set('direccion_fiscal')} /></div>
+          <div className="campo"><label>Dirección fiscal</label><input value={f.direccion_fiscal} onChange={set('direccion_fiscal')} />
+            {f.rfc.trim() && !f.direccion_fiscal.trim() && <div className="aviso" style={{ margin: 0 }}>⚠ Falta la dirección fiscal. Puedes guardar así, pero se pide para facturar o dar crédito.</div>}</div>
         </div>
       </div>}
       {errores.length > 0 && <div className="errores"><ul>{errores.map((x) => <li key={x}>{x}</li>)}</ul></div>}

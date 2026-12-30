@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { nodoAPdf } from '../lib/pdf';
+import { cotizacionAPdf, nodoAPdf } from '../lib/pdf';
 import type { Cliente } from '../lib/types';
-import { fecha, pesos } from '../lib/format';
+import { fecha, fechaLarga, pesos } from '../lib/format';
 import { cargarTipoCambio, dolares, enDolares, type TipoCambio } from '../lib/tipoCambio';
 import { compartirArchivo, descargar, enlaceCorreo, enlaceWhatsApp } from '../lib/compartir';
 import Modal from './Modal';
@@ -20,8 +20,58 @@ const TITULO: Record<DatosDoc['tipo'], { banda: string; clase: string; nombre: s
   remision: { banda: 'SOL. REMISIÓN', clase: 'ambar', nombre: 'Solicitud de remisión' },
 };
 
-/** Documento formal con la identidad de DRM (banda celeste #00b0f0), listo para compartir en PDF. */
+/**
+ * Cotización con el formato original de DRM (hoja carta). Textos, medidas y colores copiados de «Cotizacion_Tierra_Santa.pdf»:
+ * no lleva folio ni datos fiscales porque el original no los trae; el folio va en el nombre del archivo.
+ */
+function HojaCotizacion({ d }: { d: DatosDoc }) {
+  return (
+    <div className="hoja-cot" data-testid="doc-formal">
+      <img className="hc-logo" src="/logo-cotizacion.jpg" alt="DRM Medical" />
+      <div className="hc-empresa">DRM MEDICAL</div>
+      <div className="hc-giro">Distribución de Insumos Médicos y Quirúrgicos</div>
+      <div className="hc-ciudad">Monterrey, Nuevo León, México</div>
+      <div className="hc-linea" />
+      <div className="hc-titulo">COTIZACIÓN</div>
+      <div className="hc-datos">
+        <div><b>Cliente:</b> {d.cliente.nombre}</div>
+        <div><b>Fecha:</b> {fechaLarga(d.fecha)}</div>
+        <div><b>Vigencia de la cotización:</b> 15 días naturales</div>
+        <div><b>Forma de pago:</b> A convenir (contado / crédito según acuerdo comercial)</div>
+        <div><b>Tiempo de entrega:</b> A convenir según disponibilidad de inventario</div>
+      </div>
+      <table>
+        <colgroup><col style={{ width: '60pt' }} /><col style={{ width: '250pt' }} /><col style={{ width: '50pt' }} /><col style={{ width: '75pt' }} /><col style={{ width: '80pt' }} /></colgroup>
+        <thead><tr><th>Código</th><th>Descripción</th><th>Cant.</th><th>Precio Unit.</th><th>Importe</th></tr></thead>
+        <tbody>
+          {d.lineas.map((l, i) => (
+            <tr key={i} className={i % 2 ? 'par' : ''}><td className="c">{l.codigo}</td><td>{l.descripcion}</td><td className="c">{l.cantidad}</td><td className="n">{pesos(l.precio)}</td><td className="n">{pesos(l.importe)}</td></tr>
+          ))}
+        </tbody>
+        <tbody className="hc-tot">
+          <tr><td className="n" colSpan={4}>Subtotal</td><td className="n">{pesos(d.subtotal)}</td></tr>
+          {d.iva > 0 && <tr><td className="n" colSpan={4}>IVA (16%)</td><td className="n">{pesos(d.iva)}</td></tr>}
+          <tr className="t"><td className="n" colSpan={4}>TOTAL</td><td className="n">{pesos(d.total)}</td></tr>
+        </tbody>
+      </table>
+      <div className="hc-cierre">
+        <div className="hc-notas"><b>Notas:</b></div>
+        <div className="hc-nota">• Precios en pesos mexicanos (MXN){d.iva > 0 ? ', más IVA' : ''}.</div>
+        <div className="hc-nota">• Precios sujetos a cambio sin previo aviso una vez vencida la vigencia de esta cotización.</div>
+        <div className="hc-nota">• Sujeto a disponibilidad de inventario al momento de confirmar el pedido.</div>
+        <div className="hc-raya" />
+        <div className="hc-atte">Atentamente,</div>
+        <div className="hc-firma">DRM Medical</div>
+        <div className="hc-nombre">Felix Medrano — Director General</div>
+        <div className="hc-contacto">felix.medrano@drmmedical.com.mx&nbsp; |&nbsp; +52 81 1749 2695&nbsp; |&nbsp; www.drmmedical.com.mx</div>
+      </div>
+    </div>
+  );
+}
+
+/** Documento formal: la cotización usa su formato original; las solicitudes, el formato con la identidad de la app (banda), listo para compartir en PDF. */
 export function DocumentoFormal({ d, tc }: { d: DatosDoc; tc: TipoCambio | null }) {
+  if (d.tipo === 'cotizacion') return <HojaCotizacion d={d} />;
   const t = TITULO[d.tipo];
   const factura = d.tipo !== 'remision';
   return (
@@ -58,7 +108,7 @@ export function DocumentoFormal({ d, tc }: { d: DatosDoc; tc: TipoCambio | null 
         {tc && <div><span>Ref. USD</span><b>{dolares(enDolares(d.total, tc))}</b></div>}
       </div>
       <div className="df-pie">
-        <span>Precios en pesos mexicanos.{d.tipo === 'cotizacion' ? ' Cotización sujeta a disponibilidad.' : ''}</span>
+        <span>Precios en pesos mexicanos.</span>
         {tc && <span>Tipo de cambio {tc.valor.toFixed(4)} · {tc.es_respaldo ? tc.fuente : `${tc.fuente}, ${fecha(tc.fecha)}`}</span>}
       </div>
     </div>
@@ -76,9 +126,9 @@ export default function CompartirDocumento({ d, onCerrar }: { d: DatosDoc; onCer
   const texto = `Hola, ${d.cliente.nombre}. Le compartimos su ${t.nombre.toLowerCase()} ${d.folio} de DRM Medical por ${pesos(d.total)}.`;
 
   async function pdf() {
-    const nodo = ref.current?.querySelector('.doc-formal') as HTMLElement | null;
+    const nodo = ref.current?.querySelector('.doc-formal, .hoja-cot') as HTMLElement | null;
     if (!nodo) throw new Error('Documento no listo.');
-    return nodoAPdf(nodo);
+    return d.tipo === 'cotizacion' ? cotizacionAPdf(nodo) : nodoAPdf(nodo);
   }
   async function hacer(fn: (b: Blob) => Promise<void> | void, gen: () => Promise<Blob> = pdf) {
     setError(''); setMsg(''); setTrabajando(true);

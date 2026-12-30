@@ -7,7 +7,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['logo-drm.png', 'icon-192.png', 'icon-512.png'],
+      includeAssets: ['logo-drm.png', 'logo-cotizacion.jpg', 'fuentes/*.woff2', 'icon-192.png', 'icon-512.png'],
       manifest: {
         name: 'DRM Medical — App Comercial',
         short_name: 'DRM Medical',

@@ -6,6 +6,9 @@ export const pct = (n: number | null | undefined, dec = 2) => `${Number(n ?? 0).
 export const ZONA = 'America/Mazatlan';
 export const fecha = (iso: string | null | undefined) =>
   iso ? new Date(iso.length === 10 ? iso + 'T12:00:00' : iso).toLocaleDateString('es-MX', { timeZone: ZONA, day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+/** «9 de diciembre de 2026» (documentos para el cliente). */
+export const fechaLarga = (iso: string) =>
+  new Date(iso.length === 10 ? iso + 'T12:00:00Z' : iso).toLocaleDateString('es-MX', { timeZone: ZONA, day: 'numeric', month: 'long', year: 'numeric' });
 
 export const ESTADO_COT: Record<string, string> = { en_espera: 'En espera', confirmada: 'Confirmada', cancelada: 'Cancelada' };
 export const ROL_TXT: Record<string, string> = {

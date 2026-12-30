@@ -162,9 +162,41 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .doc-formal .df-tot div { display: flex; justify-content: space-between; padding: 5px 10px; background: #e3f4fc; border-bottom: 1px solid #c7def0; }
 .doc-formal .df-tot .t { background: var(--marino); color: #fff; font-weight: 800; font-size: 16px; }
 .doc-formal .df-pie { margin: 18px 22px 0; padding: 10px 0 16px; border-top: 3px solid var(--banda); font-size: 11px; color: #44607e; display: flex; justify-content: space-between; }
+
+/* Cotización: formato original de DRM en hoja carta. Medidas en puntos, tomadas del PDF original. */
+@font-face { font-family: 'DRM Serif'; src: url('/fuentes/drm-serif-regular.woff2') format('woff2'); font-weight: 400; }
+@font-face { font-family: 'DRM Serif'; src: url('/fuentes/drm-serif-bold.woff2') format('woff2'); font-weight: 700; }
+@font-face { font-family: 'DRM Serif'; src: url('/fuentes/drm-serif-italic.woff2') format('woff2'); font-weight: 400; font-style: italic; }
+.hoja-cot { position: relative; box-sizing: border-box; width: 612pt; min-height: 792pt; padding: 0 45pt 45pt; background: #fff; color: #000; font-family: 'DRM Serif', 'Times New Roman', serif; font-size: 10pt; line-height: 11.07pt; font-kerning: none; text-size-adjust: none; -webkit-text-size-adjust: none; }
+.hoja-cot * { box-sizing: border-box; }
+.hoja-cot .hc-logo { position: absolute; left: 50.4pt; top: 45pt; width: 48.8pt; height: 63.7pt; }
+.hoja-cot .hc-empresa, .hoja-cot .hc-giro, .hoja-cot .hc-ciudad { position: absolute; left: 130.5pt; white-space: nowrap; }
+.hoja-cot .hc-empresa { top: 55.28pt; font-size: 20pt; line-height: 22.14pt; font-weight: 700; color: #1f3864; }
+.hoja-cot .hc-giro { top: 77.84pt; font-style: italic; color: #b8860b; }
+.hoja-cot .hc-ciudad { top: 89.33pt; font-size: 9pt; line-height: 9.96pt; }
+.hoja-cot .hc-linea { position: absolute; left: 45pt; top: 129.25pt; width: 522pt; height: 1.5pt; background: #b8860b; }
+.hoja-cot .hc-titulo { padding-top: 141.49pt; font-size: 16pt; line-height: 17.71pt; font-weight: 700; text-align: center; color: #1f3864; }
+.hoja-cot .hc-datos { margin-top: 8.7pt; line-height: 14.55pt; }
+.hoja-cot table { table-layout: fixed; width: 515pt; margin-top: 29.85pt; border-collapse: collapse; font-size: 10pt; line-height: 11.07pt; }
+.hoja-cot th, .hoja-cot td { height: 11.8pt; padding: 0 5.25pt; border: 0.75px solid #ccc; vertical-align: middle; overflow-wrap: anywhere; }
+.hoja-cot th { background: #1f3864; color: #fff; font-weight: 700; text-align: center; white-space: nowrap; }
+.hoja-cot .c { text-align: center; }
+.hoja-cot .n { text-align: right; white-space: nowrap; overflow-wrap: normal; }
+.hoja-cot .par td { background: #f2f2f2; }
+.hoja-cot .hc-tot td { font-weight: 700; }
+.hoja-cot .hc-tot .t td { height: 13pt; font-size: 11pt; line-height: 12.18pt; color: #1f3864; }
+.hoja-cot .hc-tot .t td:last-child { background: #f2f2f2; }
+.hoja-cot .hc-cierre { padding-top: 14.8pt; }
+.hoja-cot .hc-notas { margin-bottom: 3.7pt; }
+.hoja-cot .hc-nota { font-size: 9pt; line-height: 13.35pt; }
+.hoja-cot .hc-raya { width: 522pt; height: 0.75pt; margin: 13.4pt 0 20.9pt; background: #ccc; }
+.hoja-cot .hc-firma { margin-top: 10.48pt; font-weight: 700; color: #1f3864; }
+.hoja-cot .hc-nombre { margin-top: 0.48pt; }
+.hoja-cot .hc-contacto { margin-top: 0.42pt; font-size: 9pt; line-height: 9.96pt; white-space: nowrap; }
 .fuera-pantalla { position: fixed; left: -10000px; top: 0; }
 .vista-doc { overflow-x: auto; background: #eef4fa; padding: 10px; border-radius: 10px; }
 .vista-doc .doc-formal { transform-origin: top left; }
+.vista-doc .hoja-cot { min-height: 0; }   /* en pantalla no se muestra lo que sobra de la hoja */
 
 .foto-prev { max-width: 100%; max-height: 300px; border-radius: 10px; display: block; margin: 8px 0; }
 .alerta-caja { border-left: 4px solid var(--alerta); background: #fff8ea; padding: 10px 12px; border-radius: 8px; margin-bottom: 8px; }

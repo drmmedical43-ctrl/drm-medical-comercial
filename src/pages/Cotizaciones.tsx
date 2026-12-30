@@ -11,8 +11,7 @@ import SelectorProductos from '../components/SelectorProductos';
 import Renglones from '../components/Renglones';
 import ClientePicker from '../components/ClientePicker';
 import CompartirDocumento, { DocumentoFormal, type DatosDoc } from '../components/DocumentoFormal';
-import { aBase64, nodoAPdf } from '../lib/pdf';
-import { cargarTipoCambio } from '../lib/tipoCambio';
+import { aBase64, cotizacionAPdf } from '../lib/pdf';
 import { r2 } from '../lib/calculos';
 
 export default function Cotizaciones() {
@@ -197,8 +196,6 @@ interface Envio { fecha: string; enviado_por: string; correo: string; resultado:
 function EnviarPorCorreo({ cot, correo, cliente, renglones, doc }: { cot: Cotizacion; correo: string; cliente: string; renglones: Renglon[]; doc: DatosDoc }) {
   const oculto = useRef<HTMLDivElement>(null);
   const [dibujar, setDibujar] = useState(false);
-  const [tc, setTc] = useState<Awaited<ReturnType<typeof cargarTipoCambio>> | null>(null);
-  useEffect(() => { cargarTipoCambio().then(setTc).catch(() => setTc(null)); }, []);
   const [enviando, setEnviando] = useState(false);
   const [msg, setMsg] = useState(''); const [error, setError] = useState('');
   const [envios, setEnvios] = useState<Envio[]>([]);
@@ -211,8 +208,8 @@ function EnviarPorCorreo({ cot, correo, cliente, renglones, doc }: { cot: Cotiza
     setDibujar(true);
     await new Promise((r) => setTimeout(r, 80));   // el documento se dibuja fuera de pantalla solo para el PDF
     try {
-      const nodo = oculto.current?.querySelector('.doc-formal') as HTMLElement | null;
-      if (nodo) pdf = await aBase64(await nodoAPdf(nodo));
+      const nodo = oculto.current?.querySelector('.hoja-cot') as HTMLElement | null;
+      if (nodo) pdf = await aBase64(await cotizacionAPdf(nodo));
     } catch { pdf = null; }   // si no se pudo dibujar, el correo sale sin adjunto (con la tabla en el cuerpo)
     setDibujar(false);
     const { data, error: ef } = await supabase.functions.invoke('enviar-cotizacion', { body: {
@@ -229,7 +226,7 @@ function EnviarPorCorreo({ cot, correo, cliente, renglones, doc }: { cot: Cotiza
 
   return (
     <div className="tarjeta" data-testid="enviar-correo">
-      {dibujar && <div ref={oculto} aria-hidden style={{ position: 'fixed', left: -10000, top: 0, width: 800 }}><DocumentoFormal d={doc} tc={tc} /></div>}
+      {dibujar && <div ref={oculto} aria-hidden style={{ position: 'fixed', left: -10000, top: 0, width: 820 }}><DocumentoFormal d={doc} tc={null} /></div>}
       <div className="fila entre">
         <span className="muted">Enviar la cotización en PDF al correo del cliente: <b>{correo}</b></span>
         <button className="btn" onClick={enviar} disabled={enviando}>{enviando ? 'Enviando…' : '✉ Enviar por correo'}</button>

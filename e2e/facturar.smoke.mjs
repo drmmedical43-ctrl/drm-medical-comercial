@@ -92,7 +92,7 @@ async function sesion(page) {
   await page.goto(BASE + '/cotizaciones');
   await page.getByRole('cell', { name: 'COT-0007' }).click();
   await page.getByRole('button', { name: /Documento formal/ }).click();
-  await page.getByTestId('doc-formal').getByText('COT-0007').first().waitFor();
+  await page.getByTestId('doc-formal').getByText('COTIZACIÓN').first().waitFor();
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '⬇ Descargar PDF' }).click()]);
   const ruta = `${OUT}/COT-0007.pdf`; await dl.saveAs(ruta);
   const pdf = readFileSync(ruta);

@@ -65,12 +65,12 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
   await page.getByRole('cell', { name: 'COT-0007' }).click();
   await page.getByRole('button', { name: /Documento formal/ }).click();
   const doc = page.getByTestId('doc-formal');
-  await doc.getByText('Tipo de cambio 18.2345').waitFor();
+  await doc.getByText('Hospital Ángeles Culiacán').waitFor();
   const txt = (await doc.innerText()).replace(/\u00a0/g, ' ');
-  ok(txt.includes('COTIZACIÓN') && txt.includes('COT-0007') && txt.includes('Hospital Ángeles Culiacán') && txt.includes('HAC010101AB1'), 'Documento formal: banda COTIZACIÓN, folio, cliente y RFC');
+  ok(['DRM MEDICAL', 'Distribución de Insumos Médicos y Quirúrgicos', 'Monterrey, Nuevo León, México', 'COTIZACIÓN', 'Cliente: Hospital Ángeles Culiacán', 'Vigencia de la cotización: 15 días naturales', 'Forma de pago: A convenir', 'Tiempo de entrega: A convenir'].every((x) => txt.includes(x)), 'Cotización con el formato original: encabezado, cliente, vigencia, forma de pago y entrega');
   ok(txt.includes('$360.00') && txt.includes('$720.00') && txt.includes('$115.20') && txt.includes('$835.20'), 'Documento formal: 2 × 620 a $360 = $720 + IVA $115.20 = $835.20');
-  ok(txt.includes('Banxico FIX') && txt.includes('USD 45.80'), 'Pie con tipo de cambio oficial y su fecha; referencia en dólares USD 45.80');
-  ok(await doc.locator('.df-banda').evaluate((n) => getComputedStyle(n).backgroundColor) === 'rgb(0, 176, 240)', 'Banda celeste #00b0f0');
+  ok(txt.includes('Felix Medrano — Director General') && txt.includes('www.drmmedical.com.mx') && !txt.includes('USD') && !txt.includes('HAC010101AB1'), 'Firma y contacto del original; sin dólares ni RFC');
+  ok(await doc.locator('th').first().evaluate((n) => getComputedStyle(n).backgroundColor) === 'rgb(31, 56, 100)', 'Encabezado de la tabla azul #1f3864, como el original');
   ok(funciones === 0, 'Con el dato oficial de hoy no vuelve a pedir la actualización');
   await page.screenshot({ path: `${OUT}/30_vendedor_cotizacion_formal.png`, fullPage: true });
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '⬇ Descargar PDF' }).click()]);
@@ -96,7 +96,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
   await page.goto(BASE + '/cotizaciones');
   await page.getByRole('cell', { name: 'COT-0007' }).click();
   await page.getByRole('button', { name: /Documento formal/ }).click();
-  await page.getByTestId('doc-formal').getByText('Tipo de cambio 18.2345').waitFor();
+  await page.getByTestId('doc-formal').getByText('Hospital Ángeles Culiacán').waitFor();
   await page.getByRole('button', { name: '📤 Compartir PDF' }).click();
   await page.getByText('Listo para compartir.').waitFor();
   const c = await page.evaluate(() => window.__compartido);

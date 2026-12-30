@@ -6,7 +6,7 @@ import { ESTADO_CRED, ESTADO_SOL, FLUJO_TXT, fecha, fechaHora, pesos } from '../
 import { decideCredito, esDireccion, tieneRol } from '../lib/permisos';
 import type { Cliente, Credito, DocumentoVenta, Envio, Solicitud, SolicitudItem } from '../lib/types';
 import Modal from './Modal';
-import CompartirDocumento from './DocumentoFormal';
+import CompartirDocumento, { lineaPaqueteria } from './DocumentoFormal';
 import Expediente from './Expediente';
 import CambiarPago from './CambiarPago';
 import { formasPago } from '../lib/pago';
@@ -84,7 +84,7 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
 
   if (compartir) return <CompartirDocumento onCerrar={() => setCompartir(false)} d={{
     tipo: s.tipo, folio: s.folio, fecha: s.fecha, cliente,
-    lineas: items.map((i) => ({ codigo: i.producto_codigo, descripcion: i.descripcion, cantidad: i.cantidad, precio: Number(i.precio_unitario), importe: Number(i.importe) })),
+    lineas: [...items.map((i) => ({ codigo: i.producto_codigo, descripcion: i.descripcion, cantidad: i.cantidad, precio: Number(i.precio_unitario), importe: Number(i.importe) })), ...lineaPaqueteria(s.paqueteria)],
     subtotal: Number(s.subtotal), iva: Number(s.iva), total: Number(s.total),
     extras: [...(s.metodo_pago ? [['Método de pago', s.metodo_pago] as [string, string]] : []), ...(s.forma_pago ? [['Forma de pago', formasPago(s)] as [string, string]] : []),
       ...(s.uso_cfdi ? [['Uso CFDI', s.uso_cfdi] as [string, string]] : []), ...(s.con_credito ? [['Anticipo', pesos(s.anticipo)] as [string, string]] : [])],
@@ -149,6 +149,7 @@ export default function DetalleSolicitud({ id, onCerrar }: { id: number; onCerra
         </table>
       </div>
       <div className="totales" style={{ marginTop: 8 }}>
+        {Number(s.paqueteria) > 0 && <div><span>Paquetería / envío</span><span>{pesos(s.paqueteria)}</span></div>}
         <div><span>Subtotal{cirugia ? ' estimado' : ''}</span><span>{pesos(s.subtotal)}</span></div>
         <div><span>IVA 16%</span><span>{s.tipo === 'factura' ? pesos(s.iva) : 'Sin IVA'}</span></div>
         <div className="total"><span>Total{cirugia ? ' estimado' : ''}</span><span>{pesos(s.total)}</span></div>

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { enlaceCorreo, enlaceWhatsApp } from './compartir';
+import { armarPdf, repartirHojas } from './pdf';
+import { fechaLarga } from './format';
 import { enDolares } from './tipoCambio';
 import { leerRespuestaBanxico } from '../../supabase/functions/tipo-cambio/banxico';
 
@@ -26,5 +28,16 @@ describe('Tipo de cambio', () => {
   });
   it('Precio en dólares de referencia: código 102 ($950) con el respaldo 17.34 = 54.79 USD', () => {
     expect(enDolares(950, { valor: 17.34 })).toBe(54.79);
+  });
+});
+
+describe('Cotización en hojas carta', () => {
+  it('Si cabe, es una sola hoja', () => expect(repartirHojas([10, 20], 30, 100, 80)).toEqual([[0, 30]]));
+  it('Corta entre filas, nunca a la mitad', () => expect(repartirHojas([40, 90, 130, 160], 200, 100, 80)).toEqual([[0, 90], [90, 160], [160, 200]]));
+  it('Fecha con el mes completo', () => expect(fechaLarga('2026-12-09')).toBe('9 de diciembre de 2026'));
+  it('El PDF lleva una página por hoja', async () => {
+    const p = { jpeg: new Uint8Array([1, 2]), anchoPx: 1, altoPx: 1 };
+    const t = await armarPdf([p, p], { anchoPag: 612, altoPag: 792, margen: 0 }).text();
+    expect(t).toContain('/Count 2'); expect(t).toContain('/Kids [3 0 R 6 0 R]'); expect(t).toContain('0 9\n');
   });
 });

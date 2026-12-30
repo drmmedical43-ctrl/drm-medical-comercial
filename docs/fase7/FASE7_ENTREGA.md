@@ -263,3 +263,18 @@ Pruebas: 33_casos_tipo_contacto_celular (17), e2e/tipo-celular.smoke.mjs (22).
 - Clientes: la burbuja «⚠ Información pendiente» dice cuántos hay entre clientes y prospectos; al dar clic la lista muestra solo esos, con lo que le falta a cada uno. En la ficha, «Completar» abre «Editar datos».
 - Cuenta como pendiente: celular, dirección fiscal (si hay RFC), RFC (si hay dirección fiscal), tipo de cliente sin definir y dirección de entrega (los que entraron de la cartera sin ella). No tener RFC no cuenta: el de contado no lo necesita.
 Pruebas: e2e/tipo-celular.smoke.mjs (29).
+
+## Cotización con el formato original de DRM (2026-12-29)
+
+- El PDF de la cotización (descargar, compartir y correo) usa el formato de «Cotizacion_Tierra_Santa.pdf»: mismo logo, letra, colores y posiciones, en hoja carta. Las solicitudes de factura y remisión no cambian.
+- Textos fijos del original: vigencia de 15 días naturales, forma de pago y entrega «a convenir», notas y firma de Felix Medrano.
+- Como en el original, no muestra folio, RFC, celular, vendedor ni dólares; el folio va en el nombre del archivo. Sin IVA, se omiten el renglón y la nota de IVA.
+- Si los insumos no caben en una hoja, sigue en otra con el encabezado de la tabla.
+- Prueba: `e2e/formato-cotizacion.smoke.mjs`.
+
+## Paquetería en la cotización (script 39, 2026-12-29)
+
+- Campo opcional «Paquetería / envío fuera de la ciudad» (no es el transporte local). Suma al subtotal, lleva IVA si la cotización lo lleva y sale como renglón en el PDF.
+- La solicitud y su factura o remisión heredan el monto y no se edita. Se captura solo en la cotización. En cirugía se cobra completa aunque el consumo sea menor. Cuenta dentro de las ventas de Rendimiento y Metas.
+- Pasos: correr `supabase/v12/39_paqueteria_cotizacion.sql` y volver a publicar la función `enviar-cotizacion` (sin publicarla, el correo se envía igual con el PDF correcto, pero la tabla del mensaje no muestra el renglón).
+- Pruebas: `34_casos_paqueteria.sql` (12) y `e2e/formato-cotizacion.smoke.mjs` (9).

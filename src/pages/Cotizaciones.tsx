@@ -10,9 +10,8 @@ import type { Cliente, Cotizacion, CotizacionItem, EstadoCot, Producto, Renglon 
 import SelectorProductos from '../components/SelectorProductos';
 import Renglones from '../components/Renglones';
 import ClientePicker from '../components/ClientePicker';
-import CompartirDocumento, { DocumentoFormal, type DatosDoc } from '../components/DocumentoFormal';
-import { aBase64, nodoAPdf } from '../lib/pdf';
-import { cargarTipoCambio } from '../lib/tipoCambio';
+import CompartirDocumento, { DocumentoFormal, lineaPaqueteria, type DatosDoc } from '../components/DocumentoFormal';
+import { aBase64, cotizacionAPdf } from '../lib/pdf';
 import { r2 } from '../lib/calculos';
 
 export default function Cotizaciones() {
@@ -68,6 +67,7 @@ function EditorCotizacion({ id, onSalir }: { id: number | null; onSalir: () => v
   const nav = useNavigate();
   const [clienteId, setClienteId] = useState<number | null>(null);
   const [conIva, setConIva] = useState(true);
+  const [paqueteria, setPaqueteria] = useState('');   // envío fuera de la ciudad; vacío = no lleva
   const [estado, setEstado] = useState<EstadoCot | ''>('');
   const [renglones, setRenglones] = useState<Renglon[]>([]);
   const [guardada, setGuardada] = useState<Cotizacion | null>(null);
@@ -80,6 +80,7 @@ function EditorCotizacion({ id, onSalir }: { id: number | null; onSalir: () => v
     const cot = await q<Cotizacion>(supabase.from('cotizaciones').select('*').eq('id', cotId).single());
     const items = await q<CotizacionItem[]>(supabase.from('cotizacion_items').select('*').eq('cotizacion_id', cotId).order('id'));
     setClienteId(cot.cliente_id); setConIva(cot.con_iva); setEstado(cot.estado); setGuardada(cot);
+    setPaqueteria(Number(cot.paqueteria) > 0 ? String(cot.paqueteria) : '');
     setRenglones(items.map((i) => ({ codigo: i.producto_codigo, descripcion: i.descripcion, cantidad: i.cantidad, precio_lista: Number(i.precio_lista), precio_aplicado: Number(i.precio_aplicado) })));
   }
 
@@ -90,14 +91,15 @@ function EditorCotizacion({ id, onSalir }: { id: number | null; onSalir: () => v
   }, [id]);
 
   const editable = (!guardada || (guardada.vendedor_id === perfil?.id && guardada.estado === 'en_espera'));
-  const t = totales(renglones, conIva);
+  const paq = r2(Number(paqueteria) || 0);
+  const t = totales(renglones, conIva, paq);
 
   if (cargando || !datos) return <div className="cargando">Cargando…</div>;
   const cliDoc = guardada ? datos.clientes.find((c) => c.id === guardada.cliente_id) : undefined;
   const doc: DatosDoc | null = guardada && cliDoc ? {
     tipo: 'cotizacion', folio: guardada.folio, fecha: guardada.fecha, cliente: cliDoc,
     vendedor: guardada.vendedor_id === perfil?.id ? (perfil?.nombre || null) : null,
-    lineas: renglones.map((r) => ({ codigo: r.codigo, descripcion: r.descripcion, cantidad: r.cantidad, precio: r.precio_aplicado, importe: r2(r.precio_aplicado * r.cantidad) })),
+    lineas: [...renglones.map((r) => ({ codigo: r.codigo, descripcion: r.descripcion, cantidad: r.cantidad, precio: r.precio_aplicado, importe: r2(r.precio_aplicado * r.cantidad) })), ...lineaPaqueteria(guardada.paqueteria)],
     subtotal: Number(guardada.subtotal), iva: Number(guardada.iva), total: Number(guardada.total),
   } : null;
 
@@ -109,6 +111,7 @@ function EditorCotizacion({ id, onSalir }: { id: number | null; onSalir: () => v
     if (renglones.length === 0) return setError('Agrega al menos un insumo.');
     const sinCant = renglones.find((r) => !r.cantidad);
     if (sinCant) return setError(`Pon la cantidad del código ${sinCant.codigo}.`);
+    if (paq < 0) return setError('El monto de paquetería no puede ser negativo.');
     if (!estado) return setError('Elige el estado de la cotización: en espera, confirmada o cancelada.');
     const arriba = renglones.find((r) => r.precio_aplicado > r.precio_lista);
     if (arriba) return setError(`El precio del código ${arriba.codigo} está arriba de la lista. Solo se permite descuento.`);
@@ -116,9 +119,11 @@ function EditorCotizacion({ id, onSalir }: { id: number | null; onSalir: () => v
     const { data, error: e } = await supabase.rpc('guardar_cotizacion', {
       p_id: guardada?.id ?? null, p_cliente_id: clienteId, p_con_iva: conIva, p_estado: estado,
       p_items: renglones.map((r) => ({ codigo: r.codigo, cantidad: r.cantidad, precio_aplicado: r.precio_aplicado })),
+      // Solo se manda si se usa: así las cotizaciones se guardan aunque la base aún no tenga el script 39.
+      ...(paq > 0 || Number(guardada?.paqueteria) > 0 ? { p_paqueteria: paq } : {}),
     });
     setGuardando(false);
-    if (e) return setError(mensajeError(e));
+    if (e) return setError(e.code === 'PGRST202' ? 'Falta correr el script 39 en Supabase para guardar la paquetería.' : mensajeError(e));
     await cargarDe((data as Cotizacion).id);
     setMsg(`Cotización ${(data as Cotizacion).folio} guardada: ${pesos((data as Cotizacion).total)}.`);
   }
@@ -161,7 +166,14 @@ function EditorCotizacion({ id, onSalir }: { id: number | null; onSalir: () => v
           <h3 style={{ margin: 0 }}>Insumos</h3>
           <label className="fila" style={{ gap: 6 }}><input type="checkbox" checked={conIva} disabled={!editable} onChange={(e) => setConIva(e.target.checked)} /> Con IVA 16 % (factura)</label>
         </div>
-        <Renglones renglones={renglones} onCambio={setRenglones} conIva={conIva} permitirDescuento={editable} soloLectura={!editable} verStock={editable} />
+        <Renglones renglones={renglones} onCambio={setRenglones} conIva={conIva} permitirDescuento={editable} soloLectura={!editable} verStock={editable} paqueteria={paq} />
+        {editable && (
+          <div className="campo" style={{ marginTop: 10, maxWidth: 420 }}>
+            <label htmlFor="cot-paq">Paquetería / envío fuera de la ciudad (opcional)</label>
+            <input id="cot-paq" type="number" min={0} step="0.01" inputMode="decimal" placeholder="$0.00" value={paqueteria} onChange={(e) => setPaqueteria(e.target.value)} />
+            <span className="muted" style={{ fontSize: '.8rem' }}>Monto antes de IVA. No se usa para el transporte local.</span>
+          </div>
+        )}
         {editable && <p className="muted" style={{ marginBottom: 0 }}>El descuento solo existe en la cotización: baja el precio del renglón, nunca arriba de la lista. Al confirmarla, la solicitud heredará estos precios congelados.</p>}
       </div>
 
@@ -197,8 +209,6 @@ interface Envio { fecha: string; enviado_por: string; correo: string; resultado:
 function EnviarPorCorreo({ cot, correo, cliente, renglones, doc }: { cot: Cotizacion; correo: string; cliente: string; renglones: Renglon[]; doc: DatosDoc }) {
   const oculto = useRef<HTMLDivElement>(null);
   const [dibujar, setDibujar] = useState(false);
-  const [tc, setTc] = useState<Awaited<ReturnType<typeof cargarTipoCambio>> | null>(null);
-  useEffect(() => { cargarTipoCambio().then(setTc).catch(() => setTc(null)); }, []);
   const [enviando, setEnviando] = useState(false);
   const [msg, setMsg] = useState(''); const [error, setError] = useState('');
   const [envios, setEnvios] = useState<Envio[]>([]);
@@ -211,8 +221,8 @@ function EnviarPorCorreo({ cot, correo, cliente, renglones, doc }: { cot: Cotiza
     setDibujar(true);
     await new Promise((r) => setTimeout(r, 80));   // el documento se dibuja fuera de pantalla solo para el PDF
     try {
-      const nodo = oculto.current?.querySelector('.doc-formal') as HTMLElement | null;
-      if (nodo) pdf = await aBase64(await nodoAPdf(nodo));
+      const nodo = oculto.current?.querySelector('.hoja-cot') as HTMLElement | null;
+      if (nodo) pdf = await aBase64(await cotizacionAPdf(nodo));
     } catch { pdf = null; }   // si no se pudo dibujar, el correo sale sin adjunto (con la tabla en el cuerpo)
     setDibujar(false);
     const { data, error: ef } = await supabase.functions.invoke('enviar-cotizacion', { body: {
@@ -229,7 +239,7 @@ function EnviarPorCorreo({ cot, correo, cliente, renglones, doc }: { cot: Cotiza
 
   return (
     <div className="tarjeta" data-testid="enviar-correo">
-      {dibujar && <div ref={oculto} aria-hidden style={{ position: 'fixed', left: -10000, top: 0, width: 800 }}><DocumentoFormal d={doc} tc={tc} /></div>}
+      {dibujar && <div ref={oculto} aria-hidden style={{ position: 'fixed', left: -10000, top: 0, width: 820 }}><DocumentoFormal d={doc} tc={null} /></div>}
       <div className="fila entre">
         <span className="muted">Enviar la cotización en PDF al correo del cliente: <b>{correo}</b></span>
         <button className="btn" onClick={enviar} disabled={enviando}>{enviando ? 'Enviando…' : '✉ Enviar por correo'}</button>

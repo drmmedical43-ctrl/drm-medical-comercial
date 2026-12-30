@@ -3,7 +3,7 @@
 export interface ProductoCorreo { codigo?: number; descripcion: string; cantidad: number; precio: number; importe?: number }
 export interface CotizacionCorreo {
   folio: string; cliente: string; correo: string; fecha?: string; vendedor?: string | null;
-  con_iva?: boolean; subtotal?: number; iva?: number; total: number; productos: ProductoCorreo[];
+  con_iva?: boolean; paqueteria?: number; subtotal?: number; iva?: number; total: number; productos: ProductoCorreo[];
 }
 
 export const correoValido = (c: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c);
@@ -31,7 +31,8 @@ export function revisarCoincidencia(app: Partial<CotizacionCorreo>, base: Cotiza
 export function asunto(c: CotizacionCorreo) { return `Cotización ${c.folio} · DRM Medical`; }
 
 export function htmlCotizacion(c: CotizacionCorreo): string {
-  const filas = c.productos.map((p) => {
+  const productos = Number(c.paqueteria) > 0 ? [...c.productos, { descripcion: 'Paquetería / envío', cantidad: 1, precio: Number(c.paqueteria) } as ProductoCorreo] : c.productos;
+  const filas = productos.map((p) => {
     const imp = p.importe ?? r2(p.precio * p.cantidad);
     return `<tr><td style="padding:6px 8px;border-bottom:1px solid #e3eaf2">${esc(p.descripcion)}</td>` +
       `<td style="padding:6px 8px;border-bottom:1px solid #e3eaf2;text-align:right">${esc(p.cantidad)}</td>` +
@@ -63,7 +64,7 @@ export function htmlCotizacion(c: CotizacionCorreo): string {
 }
 
 export function textoCotizacion(c: CotizacionCorreo): string {
-  const l = c.productos.map((p) => `- ${p.descripcion}: ${p.cantidad} x ${pesos(p.precio)}`).join('\n');
+  const l = c.productos.map((p) => `- ${p.descripcion}: ${p.cantidad} x ${pesos(p.precio)}`).join('\n') + (Number(c.paqueteria) > 0 ? `\n- Paquetería / envío: 1 x ${pesos(Number(c.paqueteria))}` : '');
   return `Hola, ${c.cliente}.\n\nLe compartimos su cotización ${c.folio}.\n\n${l}\n\nTotal MXN: ${pesos(c.total)}\n\nDRM Medical`;
 }
 

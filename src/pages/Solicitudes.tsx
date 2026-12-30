@@ -128,7 +128,8 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
 
   const cliente = datos?.clientes.find((c) => c.id === clienteId);
   const conIva = tipo === 'factura';
-  const t = totales(renglones, conIva);
+  const paqueteria = Number(cot?.paqueteria ?? 0);
+  const t = totales(renglones, conIva, paqueteria);
   const ant = conAnticipo ? Number(anticipo) || 0 : 0;
   const financiado = credito ? Math.round((t.total - ant) * 100) / 100 : 0;
   const nivel = nivelCredito(financiado);
@@ -225,7 +226,7 @@ function NuevaSolicitud({ cotizacionId, cirugia, onSalir }: { cotizacionId: numb
           </div>
         )}
         <h3>Insumos {cot ? '(precio heredado de la cotización y congelado)' : '(precio de lista, se congela al guardar)'}</h3>
-        <Renglones renglones={renglones} onCambio={cot ? undefined : setRenglones} conIva={conIva} soloLectura={!!cot} verStock />
+        <Renglones renglones={renglones} onCambio={cot ? undefined : setRenglones} conIva={conIva} soloLectura={!!cot} verStock paqueteria={paqueteria} />
         {flujo === 'cirugia_programada' && <p className="muted">Cantidades = estimado. Se factura solo lo consumido (A8) al precio congelado.</p>}
       </div>
 

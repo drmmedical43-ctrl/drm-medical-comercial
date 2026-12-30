@@ -270,4 +270,11 @@ Pruebas: e2e/tipo-celular.smoke.mjs (29).
 - Textos fijos del original: vigencia de 15 días naturales, forma de pago y entrega «a convenir», notas y firma de Felix Medrano.
 - Como en el original, no muestra folio, RFC, celular, vendedor ni dólares; el folio va en el nombre del archivo. Sin IVA, se omiten el renglón y la nota de IVA.
 - Si los insumos no caben en una hoja, sigue en otra con el encabezado de la tabla.
-- No requiere script de base de datos ni volver a publicar funciones. Prueba: `e2e/formato-cotizacion.smoke.mjs`.
+- Prueba: `e2e/formato-cotizacion.smoke.mjs`.
+
+## Paquetería en la cotización (script 39, 2026-12-29)
+
+- Campo opcional «Paquetería / envío fuera de la ciudad» (no es el transporte local). Suma al subtotal, lleva IVA si la cotización lo lleva y sale como renglón en el PDF.
+- La solicitud y su factura o remisión heredan el monto y no se edita. Se captura solo en la cotización. En cirugía se cobra completa aunque el consumo sea menor. Cuenta dentro de las ventas de Rendimiento y Metas.
+- Pasos: correr `supabase/v12/39_paqueteria_cotizacion.sql` y volver a publicar la función `enviar-cotizacion` (sin publicarla, el correo se envía igual con el PDF correcto, pero la tabla del mensaje no muestra el renglón).
+- Pruebas: `34_casos_paqueteria.sql` (12) y `e2e/formato-cotizacion.smoke.mjs` (9).

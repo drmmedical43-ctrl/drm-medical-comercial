@@ -30,6 +30,8 @@ export type EstadoCot = 'en_espera' | 'confirmada' | 'cancelada';
 export interface Cotizacion {
   id: number; folio: string; cliente_id: number; vendedor_id: string; fecha: string;
   estado: EstadoCot; con_iva: boolean; subtotal: number; iva: number; total: number;
+  /** Envío fuera de la ciudad (script 39); falta si la base aún no tiene el script. */
+  paqueteria?: number;
 }
 export interface CotizacionItem {
   id: number; cotizacion_id: number; producto_codigo: number; descripcion: string; cantidad: number;
@@ -50,7 +52,7 @@ export interface Solicitud {
   con_credito: boolean; con_anticipo: boolean; anticipo: number; subtotal: number; iva: number; total: number; monto_financiado: number;
   fecha_procedimiento: string | null; notas_procedimiento: string | null; estado: EstadoSol; creado_en: string;
   autorizada_por: string | null; autorizada_en: string | null; cancelada_motivo: string | null; pedido_nota?: string | null; nota_vendedor?: string | null; pago_15_dias?: boolean;
-  forma_pago_2?: string | null; monto_forma_2?: number | null; pago_modificado_en?: string | null;
+  paqueteria?: number; forma_pago_2?: string | null; monto_forma_2?: number | null; pago_modificado_en?: string | null;
   docs_pedidos_nota?: string | null; docs_pedidos_en?: string | null; docs_pedidos_por?: string | null; docs_listos_en?: string | null; docs_revisados_en?: string | null;
 }
 export interface SolicitudItem {

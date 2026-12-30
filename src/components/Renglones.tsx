@@ -11,17 +11,19 @@ type Disp = { codigo: number; stock: number; apartado: number; disponible: numbe
  * Lista de insumos con importe y desglose. En cotización se puede bajar el precio (descuento);
  * nunca subirlo arriba de la lista (la base también lo rechaza).
  */
-export default function Renglones({ renglones, onCambio, conIva, permitirDescuento, soloLectura, verStock }: {
+export default function Renglones({ renglones, onCambio, conIva, permitirDescuento, soloLectura, verStock, paqueteria = 0 }: {
   renglones: Renglon[]; onCambio?: (r: Renglon[]) => void; conIva: boolean; permitirDescuento?: boolean; soloLectura?: boolean;
   /** Avisa en cada renglón si lo pedido no alcanza (sin existencia o ya apartado para otros pedidos). */
   verStock?: boolean;
+  /** Envío fuera de la ciudad: se suma al subtotal. */
+  paqueteria?: number;
 }) {
   const { datos: disp } = useCarga(async () => {
     if (!verStock) return new Map<number, Disp>();
     const { data } = await supabase.rpc('stock_disponible');
     return new Map(((Array.isArray(data) ? data : []) as Disp[]).map((d) => [d.codigo, d]));
   }, [verStock]);
-  const t = totales(renglones, conIva);
+  const t = totales(renglones, conIva, paqueteria);
   const set = (i: number, cambio: Partial<Renglon>) => onCambio?.(renglones.map((r, j) => (j === i ? { ...r, ...cambio } : r)));
 
   return (
@@ -71,6 +73,7 @@ export default function Renglones({ renglones, onCambio, conIva, permitirDescuen
         </table>
       </div>
       <div className="totales" style={{ marginTop: 10 }}>
+        {paqueteria > 0 && <div><span>Paquetería / envío</span><span>{pesos(paqueteria)}</span></div>}
         <div><span>Subtotal</span><span>{pesos(t.subtotal)}</span></div>
         <div><span>IVA 16%</span><span>{conIva ? pesos(t.iva) : 'Sin IVA'}</span></div>
         <div className="total"><span>Total</span><span>{pesos(t.total)}</span></div>

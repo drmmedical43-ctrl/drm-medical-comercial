@@ -266,7 +266,7 @@ function CubrirMontoMenor({ cr, s, onCambio }: { cr: Credito; s: Solicitud; onCa
   const [error, setError] = useState('');
   if (!items) return null;
   const esFactura = s.tipo === 'factura';
-  const sub = items.reduce((t, i) => t + (cant[i.id] ?? i.cantidad) * Number(i.precio_unitario), 0);
+  const sub = items.reduce((t, i) => t + (cant[i.id] ?? i.cantidad) * Number(i.precio_unitario), 0) + Number(s.paqueteria ?? 0);
   const totalRecorte = Math.round((sub + (esFactura ? Math.round(sub * 16) / 100 : 0)) * 100) / 100;
   const financiado = modo === 'anticipo' ? Number(s.total) - Number(anticipo || 0) : totalRecorte - Number(s.anticipo);
   const alcanza = financiado <= Number(cr.monto_aprobado) + 0.001;

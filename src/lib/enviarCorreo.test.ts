@@ -13,6 +13,12 @@ describe('enviar-cotizacion', () => {
     expect(revisarCoincidencia({ ...base, total: 1 }, base)).toMatch(/total/);
     expect(revisarCoincidencia({ ...base, productos: [{ descripcion: 'Gasa', cantidad: 10, precio: 1 }] }, base)).toMatch(/precios/);
   });
+  it('la paquetería sale como renglón y no cuenta como producto', () => {
+    const c = { ...base, paqueteria: 600, subtotal: 1600, iva: 256, total: 1856 };
+    expect(htmlCotizacion(c)).toContain('Paquetería / envío'); expect(htmlCotizacion(c)).toContain('$600.00');
+    expect(htmlCotizacion(base)).not.toContain('Paquetería');
+    expect(revisarCoincidencia({ ...c, productos: base.productos }, c)).toBeNull();
+  });
   it('el correo lleva productos, cantidades, precios y total, y escapa HTML', () => {
     const h = htmlCotizacion(base);
     expect(h).toContain('COT-0007'); expect(h).toContain('Gasa'); expect(h).toContain('$1,160.00');

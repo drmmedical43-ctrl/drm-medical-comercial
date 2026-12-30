@@ -6,13 +6,17 @@ import { cargarTipoCambio, dolares, enDolares, type TipoCambio } from '../lib/ti
 import { compartirArchivo, descargar, enlaceCorreo, enlaceWhatsApp } from '../lib/compartir';
 import Modal from './Modal';
 
-export interface LineaDoc { codigo: number; descripcion: string; cantidad: number; precio: number; importe: number }
+export interface LineaDoc { codigo: number | '—'; descripcion: string; cantidad: number; precio: number; importe: number }
 export interface DatosDoc {
   tipo: 'cotizacion' | 'factura' | 'remision';
   folio: string; fecha: string; cliente: Cliente; vendedor?: string | null;
   lineas: LineaDoc[]; subtotal: number; iva: number; total: number;
   extras?: [string, string][];   // p. ej. método de pago, uso CFDI
 }
+
+/** Renglón de paquetería como en el formato original (código «—»), o ninguno si no lleva. */
+export const lineaPaqueteria = (monto: number | null | undefined): LineaDoc[] =>
+  Number(monto) > 0 ? [{ codigo: '—', descripcion: 'Paquetería / envío', cantidad: 1, precio: Number(monto), importe: Number(monto) }] : [];
 
 const TITULO: Record<DatosDoc['tipo'], { banda: string; clase: string; nombre: string }> = {
   cotizacion: { banda: 'COTIZACIÓN', clase: '', nombre: 'Cotización' },
